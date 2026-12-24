@@ -10,10 +10,15 @@ The site stays online when the laptop is closed or asleep. On the free plan the
 service sleeps after about 15 minutes without visitors, so the first visit may
 take 30-60 seconds to wake up.
 
-Waitlist note: on the free plan the waitlist file is stored on temporary disk
-and can be lost when Render restarts/redeploys the service. For a serious
-launch, attach a persistent Render Disk (set ECHO_WAITLIST_FILE=/data/waitlist.json)
-or connect a database, and export backups with `npm run export:waitlist`.
+Waitlist: stored durably in a free Neon Postgres database (project
+"echo-waitlist", Oregon), so signups survive Render restarts, sleep/wake and
+redeploys. Export a CSV with `npm run export:waitlist` after setting
+DATABASE_URL to the Neon connection string.
+
+Search engines: IndexNow was pinged (HTTP 202 accepted) for Bing, Yandex,
+Seznam and Naver on 24 Dec 2026. For Google, submit
+https://echo-fashion.onrender.com/sitemap.xml in Google Search Console using
+your Google account (not done yet). No custom domain has been purchased yet.
 
 Temporary laptop preview (if you ever need it): double-click START-PUBLIC.bat.
 That link only works while the laptop is on and changes every run.

@@ -5,7 +5,7 @@ A refined coming-soon brand site for **ÉCHO**, a new Indian fashion house. On f
 Built with zero dependencies: a small Node.js HTTP server + a static, self-hosted-font editorial site.
 
 > **Live website (always on):** **https://echo-fashion.onrender.com**
-> Hosted on Render's free plan from the public GitHub repo **https://github.com/shubhmittal120810-pixel/echo-fashion**. Closing the laptop no longer stops the site. Waitlist signups are stored durably in a free **Neon Postgres** database (project `echo-waitlist`, Oregon), so they survive restarts and redeploys. The only free-plan caveat left: Render sleeps after ~15 minutes without visitors, so the next visit may take ~30–60 seconds to wake. Pushing to `main` auto-deploys. For a temporary laptop-hosted preview, double-click `START-PUBLIC.bat`.
+> Hosted on Render's free plan from the public GitHub repo **https://github.com/shubhmittal120810-pixel/echo-fashion**. Closing the laptop no longer stops the site. Waitlist signups are stored durably in a free **Neon Postgres** database (project `echo-waitlist`, Oregon), so they survive restarts and redeploys. The only free-plan caveat left: Render sleeps after ~15 minutes without visitors, so the next visit may take ~30–60 seconds to wake. For a temporary laptop-hosted preview, double-click `START-PUBLIC.bat`.
 
 ### Open it on any other PC (no setup)
 
@@ -38,7 +38,7 @@ A quick tunnel is **not permanent**: if the laptop sleeps/closes, the server is 
 
 A website has to live on an always-on computer (a cloud host), not on a laptop that gets closed.
 
-**Status: deployed on Render — https://echo-fashion.onrender.com** (service `echo-fashion`, workspace "My Workspace", region Oregon, free plan, auto-deploy on push to `main`). `PUBLIC_URL` is set to `https://echo-fashion.onrender.com`, so canonical/OG/robots/sitemap URLs use that address. `DATABASE_URL` points to the free Neon Postgres project `echo-waitlist` (Oregon); the `waitlist` table is created automatically on first use. No custom domain has been purchased yet — the site runs on the `onrender.com` address.
+**Status: deployed on Render — https://echo-fashion.onrender.com** (service `echo-fashion`, workspace "My Workspace", region Oregon, free plan; deployed by CLI — see the auto-deploy note below). `PUBLIC_URL` is set to `https://echo-fashion.onrender.com`, so canonical/OG/robots/sitemap URLs use that address. `DATABASE_URL` points to the free Neon Postgres project `echo-waitlist` (Oregon); the `waitlist` table is created automatically on first use. No custom domain has been purchased yet — the site runs on the `onrender.com` address.
 
 To update the live site later:
 
@@ -47,9 +47,10 @@ cd C:\Users\Dell\Desktop\jarvis\echo-fashion
 git add .
 git commit -m "Describe your change"
 git push
+.\.tools\render\extracted\render.exe deploys create srv-dcmiv3ss728c7392ug9g --confirm
 ```
 
-Render redeploys automatically from GitHub `main`.
+**Auto-deploy note:** this service was created through the Render CLI from the public GitHub URL, and in testing a `git push` alone did **not** trigger a deploy — the manual `deploys create` step above did. To enable push-to-deploy, open the service in the Render Dashboard → Settings → Build & Deploy and connect the GitHub repository, or click **Manual Deploy → Deploy latest commit**. (If the Render CLI is not downloaded, use the dashboard button.)
 
 ### Option A — Render (redeploy / recreate from scratch)
 
