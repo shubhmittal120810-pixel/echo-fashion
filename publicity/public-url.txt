@@ -1,15 +1,19 @@
 ÉCHO — public URL
 
-There is currently NO permanent public URL.
+LIVE WEBSITE (always on):
+https://echo-fashion.onrender.com
 
-The earlier https://....trycloudflare.com links were temporary Cloudflare quick
-tunnels running from the laptop. They stop working when the laptop closes or
-sleeps (Cloudflare Error 1033), and a new tunnel gets a new random address.
+Hosted on Render (free plan) from:
+https://github.com/shubhmittal120810-pixel/echo-fashion
 
-Options:
-1. Permanent, always-on hosting (recommended): deploy the site to a Node host
-   such as Render, Railway/Fly.io or a VPS. See "Keep it online when your
-   laptop is off" in README.md. render.yaml and Dockerfile are included.
-2. Temporary link while the laptop is on: double-click START-PUBLIC.bat and
-   copy the https://....trycloudflare.com address it prints.
-3. Offline viewing: open ECHO-standalone.html - works with no internet.
+The site stays online when the laptop is closed or asleep. On the free plan the
+service sleeps after about 15 minutes without visitors, so the first visit may
+take 30-60 seconds to wake up.
+
+Waitlist note: on the free plan the waitlist file is stored on temporary disk
+and can be lost when Render restarts/redeploys the service. For a serious
+launch, attach a persistent Render Disk (set ECHO_WAITLIST_FILE=/data/waitlist.json)
+or connect a database, and export backups with `npm run export:waitlist`.
+
+Temporary laptop preview (if you ever need it): double-click START-PUBLIC.bat.
+That link only works while the laptop is on and changes every run.

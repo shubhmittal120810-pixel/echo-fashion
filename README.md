@@ -4,7 +4,8 @@ A refined coming-soon brand site for **ÉCHO**, a new Indian fashion house. On f
 
 Built with zero dependencies: a small Node.js HTTP server + a static, self-hosted-font editorial site.
 
-> **Hosting note:** There is no permanent public URL yet. A Cloudflare quick tunnel only works while this laptop is **on** and its terminal windows stay open — closing the laptop gives visitors Cloudflare **Error 1033**. For an always-on website, deploy to a Node host (see [Keep it online when your laptop is off](#keep-it-online-when-your-laptop-is-off) — `render.yaml` and `Dockerfile` are ready). For a temporary link while the laptop is on, double-click `START-PUBLIC.bat`.
+> **Live website (always on):** **https://echo-fashion.onrender.com**
+> Hosted on Render's free plan from the public GitHub repo **https://github.com/shubhmittal120810-pixel/echo-fashion**. Closing the laptop no longer stops the site. Two free-plan caveats: Render sleeps after ~15 minutes without visitors (the next visit takes ~30–60 seconds to wake), and the waitlist file is on temporary disk unless you attach a paid persistent disk or connect a database. Pushing to `main` auto-deploys. For a temporary laptop-hosted preview, double-click `START-PUBLIC.bat`.
 
 ### Open it on any other PC (no setup)
 
@@ -35,9 +36,22 @@ A quick tunnel is **not permanent**: if the laptop sleeps/closes, the server is 
 
 ## Keep it online when your laptop is off
 
-A website has to live on an always-on computer (a cloud host), not on a laptop that gets closed. This project is ready to deploy with **`render.yaml`** (Render Blueprint) or the **`Dockerfile`** (any container host/VPS).
+A website has to live on an always-on computer (a cloud host), not on a laptop that gets closed.
 
-### Option A — Render (easiest, no server management)
+**Status: deployed on Render — https://echo-fashion.onrender.com** (service `echo-fashion`, workspace "My Workspace", region Oregon, free plan, auto-deploy on push to `main`). `PUBLIC_URL` is set to `https://echo-fashion.onrender.com`, so canonical/OG/robots/sitemap URLs use that address.
+
+To update the live site later:
+
+```powershell
+cd C:\Users\Dell\Desktop\jarvis\echo-fashion
+git add .
+git commit -m "Describe your change"
+git push
+```
+
+Render redeploys automatically from GitHub `main`.
+
+### Option A — Render (redeploy / recreate from scratch)
 
 1. **Put the project on GitHub.** Create a free GitHub account/empty repository, then upload the contents of this `echo-fashion` folder (or push via Git). Keep `render.yaml` in the repository root.
 2. **Create the web service.** Go to [render.com](https://render.com) → sign in → **New → Blueprint** → connect the repository. Render reads `render.yaml` automatically (Node runtime, `npm start`, health check `/api/health`). Alternatively choose **New → Web Service** with Build command `npm install`, Start command `npm start`.
