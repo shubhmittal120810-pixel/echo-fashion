@@ -1,0 +1,10 @@
+.tools
+node_modules
+data/waitlist.json
+data/waitlist.csv
+publicity
+ECHO-standalone.html
+ECHO-website-portable.zip
+*.log
+.git
+.gitignore

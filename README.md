@@ -1,0 +1,175 @@
+# ÉCHO — Wear Your Own Story
+
+A refined coming-soon brand site for **ÉCHO**, a new Indian fashion house. On first open, every visitor is greeted by the supplied ÉCHO poster in a full-screen invitation, then steps into the story, the ethos, a Chapter 01 waitlist and share tools.
+
+Built with zero dependencies: a small Node.js HTTP server + a static, self-hosted-font editorial site.
+
+> **Hosting note:** There is no permanent public URL yet. A Cloudflare quick tunnel only works while this laptop is **on** and its terminal windows stay open — closing the laptop gives visitors Cloudflare **Error 1033**. For an always-on website, deploy to a Node host (see [Keep it online when your laptop is off](#keep-it-online-when-your-laptop-is-off) — `render.yaml` and `Dockerfile` are ready). For a temporary link while the laptop is on, double-click `START-PUBLIC.bat`.
+
+### Open it on any other PC (no setup)
+
+- **Single portable file:** [`ECHO-standalone.html`](ECHO-standalone.html) — every style, script, font and the poster are embedded inside this one file. Copy it to any PC and double-click it; it opens in Chrome/Edge/Firefox with no Node, server or internet. It shows the full site and poster opening; the waitlist explains it needs the live site, and share buttons copy a ready-to-send message. A copy also sits at `C:\Users\Dell\Desktop\jarvis\ECHO-standalone.html`. Rebuild after edits with `npm run build:standalone`.
+- **Full site in one ZIP:** `C:\Users\Dell\Desktop\jarvis\ECHO-website-portable.zip` — unzip anywhere. On a PC with Node.js installed, double-click `START-ECHO.bat` (or run `npm start`) to get the complete site with working waitlist at `http://localhost:3001`. Without Node, open `ECHO-standalone.html` inside it.
+
+---
+
+## Run it locally
+
+```powershell
+cd C:\Users\Dell\Desktop\jarvis\echo-fashion
+npm start
+# → http://localhost:3001
+```
+
+- **Node 18+** required (uses only built-in modules).
+- Default port **3001** (the existing `echo-app` uses 3000). Override with `PORT=…`.
+- No `npm install` needed — there are no dependencies.
+
+### Temporary public link (laptop must stay on)
+
+Double-click **`START-PUBLIC.bat`** in the project folder. It starts the local server, opens the browser and launches a Cloudflare quick tunnel (downloading `cloudflared` automatically if missing), then prints a `https://….trycloudflare.com` address. Keep both windows open and the laptop awake.
+
+A quick tunnel is **not permanent**: if the laptop sleeps/closes, the server is restarted, or the tunnel stops, the old link dies (Cloudflare **Error 1033**) and a new run produces a different random address. Do not submit it to Google.
+
+---
+
+## Keep it online when your laptop is off
+
+A website has to live on an always-on computer (a cloud host), not on a laptop that gets closed. This project is ready to deploy with **`render.yaml`** (Render Blueprint) or the **`Dockerfile`** (any container host/VPS).
+
+### Option A — Render (easiest, no server management)
+
+1. **Put the project on GitHub.** Create a free GitHub account/empty repository, then upload the contents of this `echo-fashion` folder (or push via Git). Keep `render.yaml` in the repository root.
+2. **Create the web service.** Go to [render.com](https://render.com) → sign in → **New → Blueprint** → connect the repository. Render reads `render.yaml` automatically (Node runtime, `npm start`, health check `/api/health`). Alternatively choose **New → Web Service** with Build command `npm install`, Start command `npm start`.
+3. **Set `PUBLIC_URL`.** In the service's **Environment** tab add `PUBLIC_URL = https://<your-service>.onrender.com` (Render shows the exact URL after the first deploy; use your custom domain instead if you have one). Save/redeploy so canonical, OG, robots and sitemap URLs point to the live address.
+4. **Wait for the first deploy**, then open `https://<your-service>.onrender.com`. The laptop can now be shut down — the site stays online.
+5. **Optional custom domain / search:** add your domain in Render's Settings → Custom Domains and follow the DNS instructions; then submit `https://yourdomain.com/sitemap.xml` in Google Search Console / Bing Webmaster Tools.
+
+**Free-plan caveats (important):**
+- A free Render web service **sleeps after ~15 minutes of inactivity**; the next visitor waits ~30–60 seconds while it wakes.
+- The free filesystem is **temporary** — waitlist signups in `data/waitlist.json` can be lost on redeploy or restart. For a real launch, either use a paid always-on instance with a persistent disk, or connect a database/form service. To attach a Render Disk: mount it at `/data`, add env `ECHO_WAITLIST_FILE=/data/waitlist.json`, and back up/export regularly (`npm run export:waitlist`).
+
+### Option B — Docker / VPS / Railway / Fly.io
+
+```powershell
+docker build -t echo-fashion .
+docker run -d --name echo -p 3001:3001 -v echo-data:/app/data `
+  -e PUBLIC_URL=https://yourdomain.com echo-fashion
+```
+
+Put Caddy/Nginx or the platform's HTTPS in front of port `3001`. The named volume `echo-data` keeps `data/waitlist.json` across restarts. On any Node host (Railway, Fly.io, VPS) set the start command to `npm start`, health check `/api/health`, and `PUBLIC_URL` to your live origin.
+
+### Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3001` | HTTP port |
+| `HOST` | `0.0.0.0` | Bind address |
+| `PUBLIC_URL` | derived from request headers | Fixed public origin for canonical/OG/robots/sitemap |
+| `ECHO_WAITLIST_FILE` | `data/waitlist.json` | Where signups are stored |
+
+The server derives `https://` and the public host from `X-Forwarded-Proto` / `X-Forwarded-Host`, so social previews work correctly behind Cloudflare tunnels and normal reverse proxies without extra config.
+
+---
+
+## What's inside
+
+```
+echo-fashion/
+├─ server.js                  # zero-dependency HTTP server + waitlist API + SEO routes
+├─ public/
+│  ├─ index.html              # landing page, poster opening overlay, share/OG meta
+│  ├─ site.webmanifest
+│  └─ assets/
+│     ├─ css/style.css        # full design system + responsive layout
+│     ├─ js/app.js            # opening, menu, lightbox, reveals, waitlist, share
+│     ├─ fonts/               # self-hosted Bodoni Moda + Manrope (woff2)
+│     └─ img/                 # supplied poster, generated OG card, favicons/icons
+├─ data/waitlist.json         # signups (created on first signup, gitignored)
+├─ scripts/                   # waitlist CSV export + OG/icon build templates
+├─ test/server.test.js        # Node test suite (node --test)
+├─ publicity/                 # ready-to-post launch kit + share assets
+└─ .tools/                    # local cloudflared binary (gitignored)
+```
+
+### Routes
+
+| Route | Purpose |
+| --- | --- |
+| `GET /` | Landing page (site URL injected into canonical/OG/Twitter tags) |
+| `POST /api/waitlist` | `{ "email": "…" }` → validates, normalises, dedupes, stores |
+| `GET /api/health` | Health check |
+| `GET /robots.txt`, `GET /sitemap.xml` | Dynamic SEO files with the live origin |
+
+Security/performance built in: strict CSP, `X-Content-Type-Options`, `X-Frame-Options: DENY`, referrer/permissions policies, path-traversal protection, gzip for text assets, long-lived caching for images/fonts, JSON body size limit (8 KB), honeypot field, per-IP rate limiting (20 attempts / 10 min using `CF-Connecting-IP` / first `X-Forwarded-For`), atomic JSON writes, HTML escaping.
+
+---
+
+## Opening poster behaviour
+
+- `#opening` is a full-screen dialog layered above the page and loads the actual supplied poster first (`/assets/img/echo-poster.jpg`, byte-identical to the supplied image).
+- `#page` is `inert` and scroll-locked until the visitor presses **Step inside** (or `Escape`).
+- The overlay is shown on **every** visit — it is not dismissed permanently via storage.
+- `<noscript>` hides the overlay so the page is still usable without JavaScript.
+- Reduced-motion preferences are respected; focus moves to the hero heading after entry.
+
+---
+
+## Waitlist
+
+Signups are stored in `data/waitlist.json`:
+
+```json
+{
+  "updated_at": "2026-12-24T13:00:00.000Z",
+  "entries": [
+    { "id": "uuid", "email": "reader@example.com", "created_at": "…", "source": "website" }
+  ]
+}
+```
+
+Export to CSV for mail tools:
+
+```powershell
+npm run export:waitlist
+# → data/waitlist.csv  (email, joined_at, source)
+```
+
+**Important caveat:** this is file-based storage on the machine running the server. It is private (not web-accessible), but it is not a substitute for a hosted database. For a long-term public launch, deploy the Node server on a host with a persistent disk, or swap `readWaitlist`/`writeWaitlist` in `server.js` for a database/email tool. Back up `data/waitlist.json` before moving servers.
+
+No emails are sent automatically; the site honestly promises only "first word when the first invitation is ready".
+
+---
+
+## Tests
+
+```powershell
+npm test
+```
+
+Covers templating + forwarded host/proto, static assets, traversal protection, health/robots/sitemap, waitlist validation, storage, dedupe, honeypot, malformed/oversized requests and rate limiting.
+
+---
+
+## Publicising ÉCHO
+
+- **Share preview:** `public/assets/img/og-cover.jpg` (1200×630) is wired into Open Graph + Twitter/X cards so the link unfurls with a branded poster card.
+- **On-site sharing:** WhatsApp, native share sheet (falls back to copy-link) and copy-link buttons with a toast confirmation.
+- **Ready-to-post copy, hashtags, bio text and an outreach checklist:** see [`publicity/launch-kit.md`](publicity/launch-kit.md).
+- Quick share link (after going live): `https://wa.me/?text=<encoded message + live URL>`.
+
+No fake launch date, price, address, phone number, founder or email inbox is claimed anywhere; the only public contact channel is the brand Instagram handle **@écho.fashion.india** ([instagram.com/echo.fashion.india](https://www.instagram.com/echo.fashion.india/)) and the waitlist.
+
+---
+
+## Editing quick reference
+
+| Change | Edit |
+| --- | --- |
+| Colours / type / spacing | `public/assets/css/style.css` (`:root` variables at top) |
+| Copy or sections | `public/index.html` |
+| Interactions | `public/assets/js/app.js` |
+| Meta description / OG text | `public/index.html` `<head>` |
+| Share card image | replace `public/assets/img/og-cover.jpg` (1200×630 recommended) |
+| Poster | replace `public/assets/img/echo-poster.jpg` (keep same filename) and rebuild OG from `scripts/og-cover.html` if needed |
+| Public URL | `PUBLIC_URL` env var, or rely on forwarded headers |

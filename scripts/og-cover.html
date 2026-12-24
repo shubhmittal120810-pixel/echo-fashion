@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: "Bodoni Moda"; src: url("../public/assets/fonts/BodoniModa-latin.woff2") format("woff2"); font-weight: 400 900; font-style: normal; }
+  @font-face { font-family: "Bodoni Moda"; src: url("../public/assets/fonts/BodoniModa-Italic-latin.woff2") format("woff2"); font-weight: 400 900; font-style: italic; }
+  @font-face { font-family: "Manrope"; src: url("../public/assets/fonts/Manrope-latin.woff2") format("woff2"); font-weight: 200 800; font-style: normal; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; background: #0b0b0c; color: #f4efe6; font-family: "Manrope", sans-serif; }
+  .bg { position: absolute; inset: -10%; width: 120%; height: 120%; object-fit: cover; filter: blur(38px) grayscale(.6) brightness(.3); opacity: .85; }
+  .veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 72% 42%, rgba(201,177,138,.2), transparent 52%), linear-gradient(90deg, #0b0b0c 0%, rgba(11,11,12,.93) 44%, rgba(11,11,12,.7) 100%); }
+  .grain { position: absolute; inset: 0; background-image: url("../public/assets/img/noise.svg"); background-size: 180px 180px; opacity: .07; }
+  .wrap { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 460px; align-items: center; padding: 52px 64px 52px 76px; }
+  .copy { position: relative; z-index: 2; padding-bottom: 6px; }
+  .eyebrow { display: flex; align-items: center; gap: 12px; color: #e2cfad; font-size: 11px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; margin-bottom: 88px; }
+  .spark { width: 14px; height: 14px; fill: #e2cfad; }
+  h1 { font-family: "Bodoni Moda", serif; font-weight: 500; font-size: 176px; line-height: .9; letter-spacing: .11em; margin-left: -6px; margin-bottom: 2px; color: #f4efe6; }
+  .tagline { font-family: "Bodoni Moda", serif; font-weight: 400; font-size: 64px; line-height: 1; letter-spacing: -.03em; margin-bottom: 24px; white-space: nowrap; }
+  .tagline em { font-style: italic; color: #e2cfad; font-weight: 400; }
+  .rule { width: 100%; height: 1px; background: rgba(244,239,230,.18); margin-bottom: 22px; }
+  .bottom { display: flex; align-items: center; gap: 18px; }
+  .pill { display: inline-flex; align-items: center; gap: 9px; padding: 10px 20px 9px; border-radius: 999px; background: #c9b18a; color: #0b0b0c; font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+  .handle { color: #b4ac9f; font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: #e2cfad; display: inline-block; margin-right: 8px; vertical-align: 1px; }
+  .visual { position: relative; z-index: 2; height: 100%; display: flex; align-items: center; justify-content: center; }
+  .moon { position: absolute; width: 310px; height: 310px; border-radius: 50%; right: -34px; top: 26px; background: radial-gradient(circle at 34% 30%, #efe4d0 0%, #cdb89a 26%, #8f806d 54%, #3c352e 80%, #171513 100%); box-shadow: inset -34px -28px 56px rgba(0,0,0,.62), 0 0 70px rgba(201,177,138,.22); opacity: .9; }
+  .ring { position: absolute; width: 486px; height: 486px; border-radius: 50%; border: 1px solid rgba(226,207,173,.22); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .poster { position: relative; width: 384px; padding: 8px; background: #f4efe6; border: 1px solid rgba(244,239,230,.4); box-shadow: 15px 15px 0 -1px rgba(201,177,138,.72), 0 36px 70px rgba(0,0,0,.6); transform: rotate(2deg); }
+  .poster img { display: block; width: 100%; height: auto; }
+  .star { position: absolute; width: 30px; height: 30px; fill: #e2cfad; left: 14px; top: 86px; filter: drop-shadow(0 0 14px rgba(226,207,173,.5)); }
+  .star.small { width: 16px; height: 16px; left: auto; right: 8px; top: auto; bottom: 86px; }
+</style>
+</head>
+<body>
+  <img class="bg" src="../public/assets/img/echo-poster.jpg" alt="">
+  <div class="veil"></div>
+  <div class="grain"></div>
+  <div class="wrap">
+    <div class="copy">
+      <p class="eyebrow"><svg class="spark" viewBox="0 0 24 24"><path d="M12 0c.72 7.1 4.9 11.28 12 12-7.1.72-11.28 4.9-12 12-.72-7.1-4.9-11.28-12-12C7.1 11.28 11.28 7.1 12 0Z"/></svg> A new Indian fashion house</p>
+      <h1>ÉCHO</h1>
+      <p class="tagline">Wear your <em>own</em> story.</p>
+      <div class="rule"></div>
+      <div class="bottom">
+        <span class="pill"><span class="dot"></span>Coming soon</span>
+        <span class="handle">Chapter 01 · écho.fashion.india</span>
+      </div>
+    </div>
+    <div class="visual">
+      <div class="ring"></div>
+      <div class="moon"></div>
+      <div class="poster"><img src="../public/assets/img/echo-poster.jpg" alt=""></div>
+      <svg class="star small" viewBox="0 0 24 24"><path d="M12 0c.72 7.1 4.9 11.28 12 12-7.1.72-11.28 4.9-12 12-.72-7.1-4.9-11.28-12-12C7.1 11.28 11.28 7.1 12 0Z"/></svg>
+    </div>
+  </div>
+</body>
+</html>

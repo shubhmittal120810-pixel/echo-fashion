@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: "Bodoni Moda"; src: url("../public/assets/fonts/BodoniModa-latin.woff2") format("woff2"); font-weight: 400 900; font-style: normal; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 512px; height: 512px; overflow: hidden; background: #0b0b0c; }
+  .wrap { position: relative; width: 512px; height: 512px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 32% 24%, #22201d 0%, #0b0b0c 58%); }
+  .ring { position: absolute; inset: 54px; border-radius: 50%; border: 3px solid rgba(201,177,138,.58); }
+  .ring.inner { inset: 70px; border-color: rgba(201,177,138,.22); border-width: 1px; }
+  .mark { font-family: "Bodoni Moda", "Times New Roman", serif; font-weight: 500; font-size: 270px; line-height: 1; color: #f4efe6; transform: translate(-6px, 8px); }
+  .star { position: absolute; top: 86px; right: 90px; width: 44px; height: 44px; fill: #e2cfad; }
+  .dot { position: absolute; bottom: 110px; left: 50%; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: #c9b18a; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="ring"></div>
+    <div class="ring inner"></div>
+    <div class="mark">É</div>
+    <svg class="star" viewBox="0 0 24 24"><path d="M12 0c.72 7.1 4.9 11.28 12 12-7.1.72-11.28 4.9-12 12-.72-7.1-4.9-11.28-12-12C7.1 11.28 11.28 7.1 12 0Z"/></svg>
+    <div class="dot"></div>
+  </div>
+</body>
+</html>

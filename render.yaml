@@ -1,0 +1,25 @@
+# Render Blueprint — deploy the full ÉCHO site (Node server + waitlist).
+# Docs: https://render.com/docs/blueprint-spec
+#
+# After the first deploy, open the service's Environment tab and set:
+#   PUBLIC_URL = https://<your-service>.onrender.com  (or your custom domain)
+# Then choose "Manual Deploy → Deploy latest commit" (or Clear build cache & deploy).
+#
+# Free plan note: the web service sleeps after ~15 minutes of inactivity
+# (the next visit takes ~30–60 s to wake), and its local disk is temporary.
+# For an always-awake site with a persistent waitlist, use a paid instance
+# and attach a Disk mounted at /data, then set:
+#   ECHO_WAITLIST_FILE = /data/waitlist.json
+services:
+  - type: web
+    name: echo-fashion
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20.18.0"
+      - key: PUBLIC_URL
+        sync: false
