@@ -17,6 +17,13 @@ const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
 const INDEX_FILE = path.join(PUBLIC_DIR, 'index.html');
 const WAITLIST_FILE = path.resolve(process.env.ECHO_WAITLIST_FILE || path.join(__dirname, 'data', 'waitlist.json'));
+const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
+let sql = null;
+if (DATABASE_URL) {
+  // Loaded lazily so local/offline use with the JSON file needs no dependencies.
+  const { neon } = require('@neondatabase/serverless');
+  sql = neon(DATABASE_URL);
+}
 const MAX_BODY_BYTES = 8192;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX = 20;
@@ -275,7 +282,40 @@ function serveSitemap(req, res) {
 
 /* --------------------------------------------------------------------------
    Waitlist storage + API
+   Production uses Neon Postgres when DATABASE_URL is set; local/dev falls back
+   to data/waitlist.json.
    -------------------------------------------------------------------------- */
+let waitlistTableReady = null;
+
+function ensureWaitlistTable() {
+  if (!sql) return Promise.resolve();
+  if (!waitlistTableReady) {
+    waitlistTableReady = sql`
+      CREATE TABLE IF NOT EXISTS waitlist (
+        id UUID PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        source TEXT NOT NULL DEFAULT 'website'
+      )
+    `.catch((err) => {
+      waitlistTableReady = null;
+      throw err;
+    });
+  }
+  return waitlistTableReady;
+}
+
+async function addWaitlistEntryToDb(email) {
+  await ensureWaitlistTable();
+  const inserted = await sql`
+    INSERT INTO waitlist (id, email, created_at, source)
+    VALUES (${crypto.randomUUID()}, ${email}, ${new Date().toISOString()}, 'website')
+    ON CONFLICT (email) DO NOTHING
+    RETURNING id
+  `;
+  return inserted.length === 0;
+}
+
 function readWaitlist() {
   try {
     if (!fs.existsSync(WAITLIST_FILE)) return [];
@@ -393,7 +433,7 @@ function handleWaitlistPost(req, res) {
     return;
   }
 
-  readJsonBody(req, res, (body) => {
+  readJsonBody(req, res, async (body) => {
     try {
       // Honeypot: silently accept without storing when a bot fills the hidden field.
       if (typeof body.website === 'string' && body.website.trim() !== '') {
@@ -404,6 +444,17 @@ function handleWaitlistPost(req, res) {
       const email = normalizeEmail(body.email);
       if (!isValidEmail(email)) {
         sendJson(req, res, 400, { success: false, error: 'Please enter a valid email address.' });
+        return;
+      }
+
+      if (sql) {
+        const duplicate = await addWaitlistEntryToDb(email);
+        if (duplicate) {
+          sendJson(req, res, 200, { success: true, duplicate: true, message: 'You are already on the list.' });
+          return;
+        }
+        console.log('New Chapter 01 list signup — saved to database.');
+        sendJson(req, res, 201, { success: true, duplicate: false, message: 'You are on the list.' });
         return;
       }
 
@@ -426,7 +477,7 @@ function handleWaitlistPost(req, res) {
       sendJson(req, res, 201, { success: true, duplicate: false, message: 'You are on the list.' });
     } catch (err) {
       console.error('Waitlist error:', err.message);
-      sendJson(req, res, 500, { success: false, error: 'Something went wrong on our side. Please try again in a moment.' });
+      sendJson(req, res, 500, { success: false, message: 'Something went wrong on our side. Please try again in a moment.' });
     }
   });
 }
@@ -504,7 +555,7 @@ if (require.main === module) {
   });
   server.listen(PORT, HOST, () => {
     console.log(`ÉCHO is live locally at http://localhost:${PORT}`);
-    console.log(`Waitlist file: ${WAITLIST_FILE}`);
+    console.log(sql ? 'Waitlist storage: Neon Postgres (DATABASE_URL)' : `Waitlist file: ${WAITLIST_FILE}`);
   });
 
   const shutdown = () => {

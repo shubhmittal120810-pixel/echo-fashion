@@ -5,7 +5,7 @@ A refined coming-soon brand site for **ÉCHO**, a new Indian fashion house. On f
 Built with zero dependencies: a small Node.js HTTP server + a static, self-hosted-font editorial site.
 
 > **Live website (always on):** **https://echo-fashion.onrender.com**
-> Hosted on Render's free plan from the public GitHub repo **https://github.com/shubhmittal120810-pixel/echo-fashion**. Closing the laptop no longer stops the site. Two free-plan caveats: Render sleeps after ~15 minutes without visitors (the next visit takes ~30–60 seconds to wake), and the waitlist file is on temporary disk unless you attach a paid persistent disk or connect a database. Pushing to `main` auto-deploys. For a temporary laptop-hosted preview, double-click `START-PUBLIC.bat`.
+> Hosted on Render's free plan from the public GitHub repo **https://github.com/shubhmittal120810-pixel/echo-fashion**. Closing the laptop no longer stops the site. Waitlist signups are stored durably in a free **Neon Postgres** database (project `echo-waitlist`, Oregon), so they survive restarts and redeploys. The only free-plan caveat left: Render sleeps after ~15 minutes without visitors, so the next visit may take ~30–60 seconds to wake. Pushing to `main` auto-deploys. For a temporary laptop-hosted preview, double-click `START-PUBLIC.bat`.
 
 ### Open it on any other PC (no setup)
 
@@ -38,7 +38,7 @@ A quick tunnel is **not permanent**: if the laptop sleeps/closes, the server is 
 
 A website has to live on an always-on computer (a cloud host), not on a laptop that gets closed.
 
-**Status: deployed on Render — https://echo-fashion.onrender.com** (service `echo-fashion`, workspace "My Workspace", region Oregon, free plan, auto-deploy on push to `main`). `PUBLIC_URL` is set to `https://echo-fashion.onrender.com`, so canonical/OG/robots/sitemap URLs use that address.
+**Status: deployed on Render — https://echo-fashion.onrender.com** (service `echo-fashion`, workspace "My Workspace", region Oregon, free plan, auto-deploy on push to `main`). `PUBLIC_URL` is set to `https://echo-fashion.onrender.com`, so canonical/OG/robots/sitemap URLs use that address. `DATABASE_URL` points to the free Neon Postgres project `echo-waitlist` (Oregon); the `waitlist` table is created automatically on first use. No custom domain has been purchased yet — the site runs on the `onrender.com` address.
 
 To update the live site later:
 
@@ -60,8 +60,8 @@ Render redeploys automatically from GitHub `main`.
 5. **Optional custom domain / search:** add your domain in Render's Settings → Custom Domains and follow the DNS instructions; then submit `https://yourdomain.com/sitemap.xml` in Google Search Console / Bing Webmaster Tools.
 
 **Free-plan caveats (important):**
-- A free Render web service **sleeps after ~15 minutes of inactivity**; the next visitor waits ~30–60 seconds while it wakes.
-- The free filesystem is **temporary** — waitlist signups in `data/waitlist.json` can be lost on redeploy or restart. For a real launch, either use a paid always-on instance with a persistent disk, or connect a database/form service. To attach a Render Disk: mount it at `/data`, add env `ECHO_WAITLIST_FILE=/data/waitlist.json`, and back up/export regularly (`npm run export:waitlist`).
+- A free Render web service **sleeps after ~15 minutes of inactivity**; the next visitor waits ~30–60 seconds while it wakes. The site and waitlist are unaffected.
+- Render's free filesystem is **temporary**, which is why production does **not** use `data/waitlist.json`: when `DATABASE_URL` is set, signups go to Neon Postgres. Create a free Neon project (for example with `npx neonctl projects create --name echo-waitlist --region-id aws-us-west-2`), copy its pooled connection string into Render's `DATABASE_URL` env var, and redeploy. Without `DATABASE_URL` the server falls back to the local JSON file for development/offline use.
 
 ### Option B — Docker / VPS / Railway / Fly.io
 
@@ -80,7 +80,8 @@ Put Caddy/Nginx or the platform's HTTPS in front of port `3001`. The named volum
 | `PORT` | `3001` | HTTP port |
 | `HOST` | `0.0.0.0` | Bind address |
 | `PUBLIC_URL` | derived from request headers | Fixed public origin for canonical/OG/robots/sitemap |
-| `ECHO_WAITLIST_FILE` | `data/waitlist.json` | Where signups are stored |
+| `DATABASE_URL` | — (unset) | Neon Postgres connection string; when set, waitlist signups are stored in Postgres (used in production) |
+| `ECHO_WAITLIST_FILE` | `data/waitlist.json` | Local JSON file used only when `DATABASE_URL` is unset |
 
 The server derives `https://` and the public host from `X-Forwarded-Proto` / `X-Forwarded-Host`, so social previews work correctly behind Cloudflare tunnels and normal reverse proxies without extra config.
 
@@ -100,7 +101,7 @@ echo-fashion/
 │     ├─ fonts/               # self-hosted Bodoni Moda + Manrope (woff2)
 │     └─ img/                 # supplied poster, generated OG card, favicons/icons
 ├─ data/waitlist.json         # signups (created on first signup, gitignored)
-├─ scripts/                   # waitlist CSV export + OG/icon build templates
+├─ scripts/                   # waitlist CSV export, IndexNow ping, OG/icon build templates
 ├─ test/server.test.js        # Node test suite (node --test)
 ├─ publicity/                 # ready-to-post launch kit + share assets
 └─ .tools/                    # local cloudflared binary (gitignored)
@@ -131,27 +132,47 @@ Security/performance built in: strict CSP, `X-Content-Type-Options`, `X-Frame-Op
 
 ## Waitlist
 
-Signups are stored in `data/waitlist.json`:
+**Production (live site): Neon Postgres.** When `DATABASE_URL` is set, the server stores signups in the `waitlist` table (created automatically):
 
-```json
-{
-  "updated_at": "2026-12-24T13:00:00.000Z",
-  "entries": [
-    { "id": "uuid", "email": "reader@example.com", "created_at": "…", "source": "website" }
-  ]
-}
+```sql
+CREATE TABLE IF NOT EXISTS waitlist (
+  id UUID PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  source TEXT NOT NULL DEFAULT 'website'
+);
 ```
 
-Export to CSV for mail tools:
+- Duplicate emails are rejected atomically with `ON CONFLICT (email) DO NOTHING` and answered with `200 duplicate: true`.
+- Signups survive Render restarts, redeploys and sleep/wake cycles.
+- The database is private; only the Render service's `DATABASE_URL` can reach it. The connection string lives in Render's Environment settings and in the Neon CLI's local login — never commit it.
+
+Export production signups to CSV (set `DATABASE_URL` in your shell first, e.g. by copying it from the Render dashboard or `neonctl connection-string --project-id ancient-field-31829785 --pooled`):
 
 ```powershell
+$env:DATABASE_URL = "<neon pooled connection string>"
 npm run export:waitlist
 # → data/waitlist.csv  (email, joined_at, source)
 ```
 
-**Important caveat:** this is file-based storage on the machine running the server. It is private (not web-accessible), but it is not a substitute for a hosted database. For a long-term public launch, deploy the Node server on a host with a persistent disk, or swap `readWaitlist`/`writeWaitlist` in `server.js` for a database/email tool. Back up `data/waitlist.json` before moving servers.
+**Local/development fallback:** without `DATABASE_URL`, signups are stored in `data/waitlist.json` with the same API; tests use this path.
 
-No emails are sent automatically; the site honestly promises only "first word when the first invitation is ready".
+No emails are sent automatically; the site honestly promises only "first word when the first invitation is ready". Because there is no email-sending tool connected yet, check signups by exporting or viewing the Neon `waitlist` table.
+
+---
+
+## Search engines and discovery
+
+- **Bing, Yandex, Seznam, Naver (IndexNow):** a verification key is published at `public/2750879e2479142badbf73150845b53e.txt` → `https://echo-fashion.onrender.com/2750879e2479142badbf73150845b53e.txt`. After content changes, notify engines with:
+
+  ```powershell
+  npm run index:now
+  ```
+
+  This posts the home page and OG image to `api.indexnow.org` (HTTP 200/202 means accepted). It was run once for the launch and again after this update.
+- **Google:** Google does not use IndexNow. Submit `https://echo-fashion.onrender.com/sitemap.xml` in [Google Search Console](https://search.google.com/search-console) using the user's Google account — this step needs a browser sign-in. Bing Webmaster Tools can also be used for sitemap diagnostics.
+- **Speed up indexing:** add the live link to the Instagram bio, story link sticker and posts (use the captions in `publicity/launch-kit.md`), and share it in WhatsApp/other public profiles. Google typically takes days to weeks to index a new site.
+- **Custom domain:** not purchased yet. When ready, buy a domain, add it in Render → Settings → Custom Domains, update `PUBLIC_URL` to that domain, redeploy, then submit the new sitemap in Search Console and re-run `npm run index:now`.
 
 ---
 
