@@ -52,6 +52,8 @@ git push
 
 **Auto-deploy note:** this service was created through the Render CLI from the public GitHub URL, and in testing a `git push` alone did **not** trigger a deploy — the manual `deploys create` step above did. To enable push-to-deploy, open the service in the Render Dashboard → Settings → Build & Deploy and connect the GitHub repository, or click **Manual Deploy → Deploy latest commit**. (If the Render CLI is not downloaded, use the dashboard button.)
 
+**Keep-alive (free):** Render's free plan sleeps after ~15 minutes without traffic, which can make Google's live checks time out. The `.github/workflows/keepalive.yml` GitHub Action pings `/api/health` and `/robots.txt` every 5 minutes so the service stays warm (24/7 uses ~744 of Render's 750 free instance-hours/month). You can also trigger it manually from the repo's **Actions** tab. GitHub may pause scheduled workflows after 60 days without repository activity; push any commit or re-enable the workflow if that happens.
+
 ### Option A — Render (redeploy / recreate from scratch)
 
 1. **Put the project on GitHub.** Create a free GitHub account/empty repository, then upload the contents of this `echo-fashion` folder (or push via Git). Keep `render.yaml` in the repository root.
