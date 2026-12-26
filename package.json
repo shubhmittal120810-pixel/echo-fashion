@@ -17,6 +17,7 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2"
+    "@neondatabase/serverless": "^1.2.2",
+    "qrcode": "^1.5.4"
   }
 }

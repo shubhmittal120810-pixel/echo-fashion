@@ -24,6 +24,7 @@ if (DATABASE_URL) {
   const { neon } = require('@neondatabase/serverless');
   sql = neon(DATABASE_URL);
 }
+const { createEmployeeApp } = require('./lib/employee');
 const MAX_BODY_BYTES = 8192;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX = 20;
@@ -53,7 +54,12 @@ const gzipCache = new Map();
 const indexCache = { mtimeMs: 0, template: '' };
 
 function createServer() {
-  return http.createServer(handleRequest);
+  const employeeApp = createEmployeeApp({
+    sql,
+    env: process.env,
+    helpers: { send, sendJson, sendText, baseHeaders, getOrigin, getClientIp }
+  });
+  return http.createServer((req, res) => handleRequest(req, res, employeeApp));
 }
 
 /* --------------------------------------------------------------------------
@@ -485,7 +491,7 @@ function handleWaitlistPost(req, res) {
 /* --------------------------------------------------------------------------
    Router
    -------------------------------------------------------------------------- */
-function handleRequest(req, res) {
+function handleRequest(req, res, employeeApp) {
   const method = (req.method || 'GET').toUpperCase();
   let url;
   try {
@@ -495,6 +501,19 @@ function handleRequest(req, res) {
     return;
   }
   const pathname = url.pathname;
+
+  // Employee mobile app API + Android download page (see lib/employee).
+  if (employeeApp && employeeApp.shouldHandle(pathname)) {
+    employeeApp.handle(req, res).catch((err) => {
+      console.error('Employee app handler error:', err && err.message ? err.message : err);
+      if (!res.headersSent) {
+        sendJson(req, res, 500, { success: false, error: 'Something went wrong. Please try again shortly.', code: 'INTERNAL_ERROR' });
+      } else {
+        try { res.end(); } catch (e) { /* ignore */ }
+      }
+    });
+    return;
+  }
 
   // API
   if (pathname === '/api/health') {

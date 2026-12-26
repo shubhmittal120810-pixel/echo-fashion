@@ -10,6 +10,9 @@ const path = require('node:path');
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'echo-fashion-test-'));
 const tmpWaitlist = path.join(tmpDir, 'waitlist.json');
 process.env.ECHO_WAITLIST_FILE = tmpWaitlist;
+// This suite exercises the local JSON fallback. Node runs each test file in its own
+// process, so removing DATABASE_URL here keeps the Neon-backed employee suite isolated.
+delete process.env.DATABASE_URL;
 
 const { createServer } = require('../server.js');
 

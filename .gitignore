@@ -6,3 +6,13 @@ data/*.tmp
 *.log
 .DS_Store
 Thumbs.db
+
+# Android build artifacts and signing material (never commit these)
+*.apk
+*.aab
+*.keystore
+*.jks
+mobile/.expo/
+mobile/dist/
+mobile/android/
+mobile/ios/
