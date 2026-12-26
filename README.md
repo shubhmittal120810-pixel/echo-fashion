@@ -2,10 +2,20 @@
 
 A refined coming-soon brand site for **ÉCHO**, a new Indian fashion house. On first open, every visitor is greeted by the supplied ÉCHO poster in a full-screen invitation, then steps into the story, the ethos, a Chapter 01 waitlist and share tools.
 
-Built with zero dependencies: a small Node.js HTTP server + a static, self-hosted-font editorial site.
+Built with a small zero-framework Node.js HTTP server + a static, self-hosted-font editorial site. The same server also powers the **ÉCHO Employee** staff Android app (API under `/api/employee/*`, download page at `/employee-app`).
 
 > **Live website (always on):** **https://echo-fashion.onrender.com**
 > Hosted on Render's free plan from the public GitHub repo **https://github.com/shubhmittal120810-pixel/echo-fashion**. Closing the laptop no longer stops the site. Waitlist signups are stored durably in a free **Neon Postgres** database (project `echo-waitlist`, Oregon), so they survive restarts and redeploys. The only free-plan caveat left: Render sleeps after ~15 minutes without visitors, so the next visit may take ~30–60 seconds to wake. For a temporary laptop-hosted preview, double-click `START-PUBLIC.bat`.
+
+### ÉCHO Employee Android app (staff only)
+
+- **Download page:** **https://echo-fashion.onrender.com/employee-app** (APK button, QR code, version, checksum, install steps)
+- **Stable APK link:** **https://github.com/shubhmittal120810-pixel/echo-fashion/releases/latest/download/echo-employee.apk**
+- **App source:** [`mobile/`](mobile/) — React Native + Expo (SDK 58) Android app, package `com.echofashion.employee`
+- **Backend:** [`lib/employee/`](lib/employee/) — staff auth/RBAC, attendance & leave, inventory, orders, tasks, notifications, announcements, admin, all stored in Neon tables prefixed `echo_`
+- **Full guide:** [`docs/EMPLOYEE_APP.md`](docs/EMPLOYEE_APP.md) — roles & permissions, security model, environment variables, API summary, APK release checklist and manual handover steps.
+
+Staff accounts are created only by the Owner inside the app; there is no public sign-up. The customer website, waitlist API and `waitlist` table are untouched.
 
 ### Open it on any other PC (no setup)
 
@@ -22,9 +32,8 @@ npm start
 # → http://localhost:3001
 ```
 
-- **Node 18+** required (uses only built-in modules).
+- **Node 18+** required. The only runtime dependencies are `@neondatabase/serverless` (Postgres waitlist + employee data) and `qrcode` (employee app QR code); run `npm install` once if `node_modules` is missing.
 - Default port **3001** (the existing `echo-app` uses 3000). Override with `PORT=…`.
-- No `npm install` needed — there are no dependencies.
 
 ### Temporary public link (laptop must stay on)
 
@@ -86,6 +95,8 @@ Put Caddy/Nginx or the platform's HTTPS in front of port `3001`. The named volum
 | `DATABASE_URL` | — (unset) | Neon Postgres connection string; when set, waitlist signups are stored in Postgres (used in production) |
 | `ECHO_WAITLIST_FILE` | `data/waitlist.json` | Local JSON file used only when `DATABASE_URL` is unset |
 
+ÉCHO Employee adds further optional variables (`ECHO_OWNER_ID`, `ECHO_OWNER_NAME`, `ECHO_OWNER_PASSWORD`, `ECHO_SESSION_HOURS`, `ECHO_SHIFT_START`, `ECHO_LATE_GRACE_MINUTES`, `ECHO_APP_VERSION`, `ECHO_APK_URL`, `ECHO_APK_SHA256`, `ECHO_APK_SIZE_BYTES`, `ECHO_APK_UPDATED_AT`, `ECHO_DB_SCHEMA`). See [`docs/EMPLOYEE_APP.md`](docs/EMPLOYEE_APP.md#4-environment-variables) for defaults and usage.
+
 The server derives `https://` and the public host from `X-Forwarded-Proto` / `X-Forwarded-Host`, so social previews work correctly behind Cloudflare tunnels and normal reverse proxies without extra config.
 
 ---
@@ -94,9 +105,13 @@ The server derives `https://` and the public host from `X-Forwarded-Proto` / `X-
 
 ```
 echo-fashion/
-├─ server.js                  # zero-dependency HTTP server + waitlist API + SEO routes
+├─ server.js                  # HTTP server: website, waitlist API, SEO + mounts employee app
+├─ lib/employee/              # ÉCHO Employee backend: auth/RBAC, attendance, inventory, orders, tasks, content, download page
+├─ mobile/                    # ÉCHO Employee Android app (Expo SDK 58 + React Native, separate project)
+├─ docs/EMPLOYEE_APP.md       # Employee app guide: roles, env vars, API, APK release, handover
 ├─ public/
 │  ├─ index.html              # landing page, poster opening overlay, share/OG meta
+│  ├─ employee-app.css        # styles for the /employee-app download page
 │  ├─ site.webmanifest
 │  └─ assets/
 │     ├─ css/style.css        # full design system + responsive layout
@@ -105,9 +120,10 @@ echo-fashion/
 │     └─ img/                 # supplied poster, generated OG card, favicons/icons
 ├─ data/waitlist.json         # signups (created on first signup, gitignored)
 ├─ scripts/                   # waitlist CSV export, IndexNow ping, OG/icon build templates
-├─ test/server.test.js        # Node test suite (node --test)
+├─ test/server.test.js        # website + waitlist test suite (node --test)
+├─ test/employee.test.js      # Employee API integration suite (real Neon, temp schema)
 ├─ publicity/                 # ready-to-post launch kit + share assets
-└─ .tools/                    # local cloudflared binary (gitignored)
+└─ .tools/                    # local cloudflared/render binaries (gitignored)
 ```
 
 ### Routes
@@ -118,6 +134,10 @@ echo-fashion/
 | `POST /api/waitlist` | `{ "email": "…" }` → validates, normalises, dedupes, stores |
 | `GET /api/health` | Health check |
 | `GET /robots.txt`, `GET /sitemap.xml` | Dynamic SEO files with the live origin |
+| `GET /employee-app` | ÉCHO Employee download page (APK button, QR code, install steps) |
+| `GET /employee-app/qr.png`, `/employee-app/qr.svg` | QR code encoding the exact APK URL |
+| `GET /employee-app/download` | `302` redirect to the latest GitHub release APK |
+| `/api/employee/*` | Staff API: auth/RBAC, attendance, leave, inventory, orders, tasks, notifications, announcements, admin |
 
 Security/performance built in: strict CSP, `X-Content-Type-Options`, `X-Frame-Options: DENY`, referrer/permissions policies, path-traversal protection, gzip for text assets, long-lived caching for images/fonts, JSON body size limit (8 KB), honeypot field, per-IP rate limiting (20 attempts / 10 min using `CF-Connecting-IP` / first `X-Forwarded-For`), atomic JSON writes, HTML escaping.
 
@@ -185,7 +205,7 @@ No emails are sent automatically; the site honestly promises only "first word wh
 npm test
 ```
 
-Covers templating + forwarded host/proto, static assets, traversal protection, health/robots/sitemap, waitlist validation, storage, dedupe, honeypot, malformed/oversized requests and rate limiting.
+Covers templating + forwarded host/proto, static assets, traversal protection, health/robots/sitemap, waitlist validation, storage, dedupe, honeypot, malformed/oversized requests and rate limiting (7 tests), plus the ÉCHO Employee API integration suite (15 tests) when `DATABASE_URL` is set — it runs against a temporary Neon schema and drops it afterwards; without `DATABASE_URL` those tests are skipped. See [`docs/EMPLOYEE_APP.md`](docs/EMPLOYEE_APP.md#8-tests).
 
 ---
 
