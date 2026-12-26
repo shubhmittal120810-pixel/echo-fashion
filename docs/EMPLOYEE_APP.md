@@ -236,6 +236,18 @@ The APK is distributed as a GitHub Release asset so the download link is stable 
 https://github.com/shubhmittal120810-pixel/echo-fashion/releases/latest/download/echo-employee.apk
 ```
 
+Released build — **v1.0.0**, 26 December 2026:
+
+| Field | Value |
+| --- | --- |
+| Version | 1.0.0 (versionCode 1), package `com.echofashion.employee`, Android 7.0+ |
+| EAS build | `20cdbf1d-9995-49f6-9107-a2bfaa5e8e54` — <https://expo.dev/accounts/shubhmittal/projects/echo-employee/builds/20cdbf1d-9995-49f6-9107-a2bfaa5e8e54> |
+| Git commit | `fba709d` |
+| GitHub release | <https://github.com/shubhmittal120810-pixel/echo-fashion/releases/tag/v1.0.0> (latest) |
+| APK size | 80,708,569 bytes (77.0 MB) |
+| SHA-256 | `41ed17ce8303bcdb397ea5a7ab5b7f371c188dad02f37a66977a28bc813fd9ec` |
+| Published | 2026-12-26T05:43:10Z (26 December 2026, 11:13 IST) — also `ECHO_APK_UPDATED_AT` on Render |
+
 Release checklist (after every new EAS build):
 
 1. Download the new APK from EAS and rename it `echo-employee.apk`.
