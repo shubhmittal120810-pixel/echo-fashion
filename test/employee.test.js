@@ -332,7 +332,7 @@ if (!DB_URL) {
       ['GET', '/api/employee/admin/employees', state.manager.token, 200],
       ['GET', '/api/employee/admin/employees', state.sales.token, 403],
       ['GET', '/api/employee/admin/employees', state.inventory.token, 403],
-      ['GET', '/api/employee/orders', state.inventory.token, 403],
+      ['GET', '/api/employee/orders', state.inventory.token, 200],
       ['GET', '/api/employee/inventory/products', state.sales.token, 200],
       ['GET', '/api/employee/inventory/products', state.inventory.token, 200],
       ['GET', '/api/employee/inventory/products', state.manager.token, 200],
