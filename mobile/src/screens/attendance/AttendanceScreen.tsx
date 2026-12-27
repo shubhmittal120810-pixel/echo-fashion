@@ -430,7 +430,7 @@ export function LeaveRequestScreen() {
       <PageHeader
         eyebrow="Time off"
         title="Apply for leave"
-        subtitle="Requests go to your manager or the Owner for approval."
+        subtitle="Requests go to a manager, HR or the Owner for approval."
         onBack={() => nav.goBack()}
       />
       <View style={{ paddingHorizontal: 18, paddingTop: 18 }}>

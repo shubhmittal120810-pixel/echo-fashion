@@ -34,7 +34,7 @@ export function MoreScreen() {
 
   if (!employee) return null;
 
-  const version = Constants.expoConfig?.version || '1.0.0';
+  const version = Constants.expoConfig?.version || '1.1.0';
 
   const confirmSignOut = () => {
     Alert.alert('Sign out?', 'You will need your Employee ID and password to sign in again.', [
@@ -81,8 +81,16 @@ export function MoreScreen() {
     }
     work.push({
       icon: 'file-tray-full-outline',
-      label: hasPerm('inventory.approve') ? 'Stock & damage approvals' : 'My inventory requests',
-      sub: hasPerm('inventory.approve') ? 'Approve or reject team requests' : 'Track requests you submitted',
+      label: hasPerm('inventory.approve')
+        ? 'Stock & damage approvals'
+        : hasPerm('inventory.update')
+          ? 'My inventory requests'
+          : 'Stock & damage requests',
+      sub: hasPerm('inventory.approve')
+        ? 'Approve or reject team requests'
+        : hasPerm('inventory.update')
+          ? 'Track requests you submitted'
+          : 'View stock updates and damage reports',
       tone: 'gold',
       onPress: () => nav.navigate('InventoryRequests')
     });
@@ -228,7 +236,7 @@ export function MoreScreen() {
             Employee App · Version {version}
           </AppText>
           <AppText variant="tiny" color={colors.mutedLight} style={{ marginTop: 2 }}>
-            Staff access only. Contact your Owner or Manager for account help.
+            Staff access only. Contact your Owner, Manager or HR for account help.
           </AppText>
         </View>
       </View>

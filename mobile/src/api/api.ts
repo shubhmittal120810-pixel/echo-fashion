@@ -31,6 +31,7 @@ import type {
   ResetCodeResponse,
   ResetPasswordResponse,
   Role,
+  RoleCatalogResponse,
   StockRequest,
   StockRequestsResponse,
   TaskStatus,
@@ -485,6 +486,9 @@ export interface EmployeeUpdatePayload {
 }
 
 export const adminApi = {
+  roleCatalog() {
+    return request<RoleCatalogResponse>('/api/employee/meta/roles');
+  },
   overview() {
     return request<AdminOverviewResponse>('/api/employee/admin/overview');
   },

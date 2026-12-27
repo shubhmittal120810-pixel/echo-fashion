@@ -158,7 +158,7 @@ export function TaskDetailScreen({ navigation, route }: Props) {
                   <Notice
                     tone="info"
                     icon="information-circle-outline"
-                    message="Only the assignee, a manager or the Owner can update this task."
+                    message="Only the assignee or a team lead can update this task."
                   />
                 ) : (
                   <Card>

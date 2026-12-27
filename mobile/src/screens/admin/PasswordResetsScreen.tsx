@@ -106,8 +106,8 @@ export function PasswordResetsScreen() {
           <Notice
             tone="warning"
             icon="lock-closed-outline"
-            title="Owner access only"
-            message="Only the Owner can view reset requests and issue one-time codes. If you forgot your password, ask the Owner for help."
+            title="Administrator access only"
+            message="Only the Owner or HR Manager can view reset requests and issue one-time codes. If you forgot your password, ask an administrator for help."
           />
         ) : (
           <>

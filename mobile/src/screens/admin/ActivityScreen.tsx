@@ -33,7 +33,7 @@ export function ActivityScreen() {
     [employeeId, canView]
   );
   const empRes = useResource(
-    () => (canPickEmployee ? adminApi.employees({ status: 'active' }) : Promise.resolve({ success: true as const, employees: [], summary: { total: 0, active: 0, inactive: 0, byRole: { owner: 0, manager: 0, sales: 0, inventory: 0 } } })),
+    () => (canPickEmployee ? adminApi.employees({ status: 'active' }) : Promise.resolve({ success: true as const, employees: [], summary: { total: 0, active: 0, inactive: 0, byRole: {} } })),
     [canPickEmployee]
   );
 
@@ -87,7 +87,7 @@ export function ActivityScreen() {
             tone="warning"
             icon="lock-closed-outline"
             title="Restricted"
-            message="Your role does not have access to the activity log. Ask the Owner if you need this report."
+            message="Your role does not have access to the activity log. Ask an administrator if you need this report."
           />
         ) : (
           <>

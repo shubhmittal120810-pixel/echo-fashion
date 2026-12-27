@@ -173,7 +173,7 @@ export function OrdersScreen() {
           paddingBottom: 36
         }}
       >
-        {/* Stats strip (owner / manager only) */}
+        {/* Stats strip (roles with stats.view only) */}
         {stats ? (
           <Card style={{ marginBottom: spacing.lg }}>
             <View style={{ flexDirection: 'row' }}>

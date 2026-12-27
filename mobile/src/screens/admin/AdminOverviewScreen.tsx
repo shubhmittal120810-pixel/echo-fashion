@@ -62,8 +62,13 @@ export function AdminOverviewScreen() {
   const nav = useAppNav();
   const { hasPerm } = useAuth();
   const res = useResource(() => adminApi.overview(), []);
+  const catalogRes = useResource(() => adminApi.roleCatalog(), []);
   const data = res.data;
   const ov = data?.overview || null;
+  const roleGroups = ov?.employees.roleGroups || [];
+  const staffedRoles = ov
+    ? (catalogRes.data?.roles || []).filter((role) => (ov.employees.byRole[role.key] ?? 0) > 0)
+    : [];
 
   const tiles: { icon: IoniconName; label: string; sub?: string; onPress: () => void; bg: string; fg: string }[] = [];
   if (hasPerm('employees.view')) {
@@ -256,14 +261,37 @@ export function AdminOverviewScreen() {
               </View>
 
               {/* Team composition */}
-              <SectionTitle eyebrow="People" title="Team by role" />
+              <SectionTitle eyebrow="People" title="Team by department" />
               <Card style={{ marginBottom: spacing.xl }}>
-                <View style={{ flexDirection: 'row' }}>
-                  <RoleCell label="Owners" value={ov.employees.byRole.owner} />
-                  <RoleCell label="Managers" value={ov.employees.byRole.manager} />
-                  <RoleCell label="Sales" value={ov.employees.byRole.sales} />
-                  <RoleCell label="Inventory" value={ov.employees.byRole.inventory} last />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                  {roleGroups.map((group) => (
+                    <View key={group.key} style={{ width: '50%', paddingRight: 10, marginBottom: 16 }}>
+                      <AppText style={{ fontFamily: fonts.serif, fontSize: 24, lineHeight: 28, color: colors.text }}>
+                        {group.count}
+                      </AppText>
+                      <AppText variant="tiny" color={colors.muted} style={{ marginTop: 2 }}>
+                        {group.label}
+                      </AppText>
+                    </View>
+                  ))}
                 </View>
+                {staffedRoles.length > 0 ? (
+                  <>
+                    <View style={{ height: 1, backgroundColor: colors.line, marginBottom: 12 }} />
+                    <AppText variant="caption" color={colors.goldDeep} style={{ marginBottom: 8 }}>
+                      By role
+                    </AppText>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {staffedRoles.map((role) => (
+                        <TonePill
+                          key={role.key}
+                          label={`${role.label} · ${ov.employees.byRole[role.key] ?? 0}`}
+                          tone="neutral"
+                        />
+                      ))}
+                    </View>
+                  </>
+                ) : null}
               </Card>
 
               {/* Orders */}
@@ -409,7 +437,11 @@ export function AdminOverviewScreen() {
                   <EmptyState
                     icon="megaphone-outline"
                     title="No live announcements"
-                    message={hasPerm('announcements.publish') ? 'Post an update so every active employee is notified.' : 'Only the Owner can publish announcements.'}
+                    message={
+                      hasPerm('announcements.publish')
+                        ? 'Post an update so every active employee is notified.'
+                        : 'Only authorised roles can publish announcements.'
+                    }
                     actionLabel={hasPerm('announcements.publish') ? 'Post an announcement' : undefined}
                     onAction={hasPerm('announcements.publish') ? () => nav.navigate('AnnouncementCreate') : undefined}
                   />
@@ -466,17 +498,6 @@ export function AdminOverviewScreen() {
           ) : null}
         </Body>
       </ScrollView>
-    </View>
-  );
-}
-
-function RoleCell({ label, value, last = false }: { label: string; value: number; last?: boolean }) {
-  return (
-    <View style={{ flex: 1, alignItems: last ? 'flex-end' : 'flex-start' }}>
-      <AppText style={{ fontFamily: fonts.serif, fontSize: 24, lineHeight: 28, color: colors.text }}>{value}</AppText>
-      <AppText variant="tiny" color={colors.muted} style={{ marginTop: 2 }}>
-        {label}
-      </AppText>
     </View>
   );
 }

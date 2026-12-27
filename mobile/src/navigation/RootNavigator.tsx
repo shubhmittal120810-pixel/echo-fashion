@@ -48,8 +48,10 @@ function tabIcon(active: IoniconName, inactive: IoniconName) {
 
 function MainTabs() {
   const { hasPerm } = useAuth();
-  // Inventory staff land on Inventory instead of Orders; everyone else sees Orders.
-  const inventoryOnly = !hasPerm('orders.view') && hasPerm('inventory.view');
+  // Orders-centric roles see Orders; inventory-only roles see Inventory; roles
+  // with neither permission get a four-tab layout (Home, Attendance, Tasks, More).
+  const showOrders = hasPerm('orders.view');
+  const showInventory = !showOrders && hasPerm('inventory.view');
 
   return (
     <Tab.Navigator
@@ -66,11 +68,11 @@ function MainTabs() {
     >
       <Tab.Screen name="Home" component={DashboardScreen} options={{ title: 'Home', tabBarIcon: tabIcon('home', 'home-outline') }} />
       <Tab.Screen name="Attendance" component={AttendanceScreen} options={{ title: 'Attendance', tabBarIcon: tabIcon('time', 'time-outline') }} />
-      {inventoryOnly ? (
-        <Tab.Screen name="Inventory" component={InventoryScreen} options={{ title: 'Inventory', tabBarIcon: tabIcon('cube', 'cube-outline') }} />
-      ) : (
+      {showOrders ? (
         <Tab.Screen name="Orders" component={OrdersScreen} options={{ title: 'Orders', tabBarIcon: tabIcon('receipt', 'receipt-outline') }} />
-      )}
+      ) : showInventory ? (
+        <Tab.Screen name="Inventory" component={InventoryScreen} options={{ title: 'Inventory', tabBarIcon: tabIcon('cube', 'cube-outline') }} />
+      ) : null}
       <Tab.Screen name="Tasks" component={TasksScreen} options={{ title: 'Tasks', tabBarIcon: tabIcon('checkbox', 'checkbox-outline') }} />
       <Tab.Screen name="More" component={MoreScreen} options={{ title: 'More', tabBarIcon: tabIcon('grid', 'grid-outline') }} />
     </Tab.Navigator>

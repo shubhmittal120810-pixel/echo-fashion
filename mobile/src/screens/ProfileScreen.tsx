@@ -125,8 +125,8 @@ export function ProfileScreen() {
               </View>
             </View>
             <AppText variant="small" color={colors.muted} style={{ marginBottom: 14 }}>
-              Changing your password signs out every other device. If you forget it, request a reset from the sign-in screen and your
-              Owner will issue a one-time code.
+              Changing your password signs out every other device. If you forget it, request a reset from the sign-in screen and an
+              administrator will issue a one-time code.
             </AppText>
             <Button
               label="Change password"
@@ -144,7 +144,7 @@ export function ProfileScreen() {
             style={{ marginBottom: 8 }}
           />
           <AppText variant="tiny" color={colors.mutedLight} align="center">
-            Employee accounts are managed by the ÉCHO Owner. Contact them to update your role, email or phone number.
+            Employee accounts are managed by the Owner or HR Manager. Contact them to update your role, email or phone number.
           </AppText>
         </Body>
       </ScrollView>

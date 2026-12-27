@@ -13,9 +13,10 @@ Built with a small zero-framework Node.js HTTP server + a static, self-hosted-fo
 - **Stable APK link:** **https://github.com/shubhmittal120810-pixel/echo-fashion/releases/latest/download/echo-employee.apk**
 - **App source:** [`mobile/`](mobile/) — React Native + Expo (SDK 58) Android app, package `com.echofashion.employee`
 - **Backend:** [`lib/employee/`](lib/employee/) — staff auth/RBAC, attendance & leave, inventory, orders, tasks, notifications, announcements, admin, all stored in Neon tables prefixed `echo_`
+- **Roles:** 86 roles in **12 influence tiers and 12 departments**, built from the ÉCHO organisational hierarchy (Board of Directors → Founder/Owner → CEO → C-Suite COO/CFO/CTO/CCO/CMO/CHRO/CPO/CSO/CLO/CDO → EVPs/Presidents → Directors/HODs → Department Managers → Team Leaders → Senior/Professionals/Junior Professionals → Interns/Support). Covers every fashion-house function (design, production, quality, merchandising, buying, styling, retail, e-commerce, logistics, creative, PR, makeup) plus corporate and technology roles such as **Technology Sales Executive**, Software Engineer, Data Scientist, Finance Manager, HR Manager, Legal Counsel and R&D Manager. **Higher positions inherit and can operate every lower position**; Owner accounts remain exclusively manageable by the Owner. See [`docs/EMPLOYEE_APP.md`](docs/EMPLOYEE_APP.md#1-roles-hierarchy-and-permissions) for the full catalogue and permission matrix.
 - **Full guide:** [`docs/EMPLOYEE_APP.md`](docs/EMPLOYEE_APP.md) — roles & permissions, security model, environment variables, API summary, APK release checklist and manual handover steps.
 
-Staff accounts are created only by the Owner inside the app; there is no public sign-up. The customer website, waitlist API and `waitlist` table are untouched.
+Staff accounts are created inside the app by the Owner or any administrator with `employees.manage` (HR Manager, Directors/HODs, C-Suite, CEO, Board); Owner accounts remain exclusively manageable by Owners. There is no public sign-up. The customer website, waitlist API and `waitlist` table are untouched.
 
 ### Open it on any other PC (no setup)
 

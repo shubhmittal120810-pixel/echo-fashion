@@ -153,7 +153,7 @@ if (!DB_URL) {
     assert.ok(html.includes('Download Android App'));
     assert.ok(html.includes('/employee-app/qr.png'));
     assert.ok(html.includes('https://echo-fashion.onrender.com/employee-app'));
-    assert.ok(html.includes('Version 1.0.0'));
+    assert.ok(html.includes('Version 1.1.0'));
     assert.ok(html.includes(APK_URL));
 
     const qr = await fetch(`${base}/employee-app/qr.png`);
@@ -310,7 +310,7 @@ if (!DB_URL) {
 
     const badRole = await api('POST', '/api/employee/admin/employees', {
       token: state.owner.token,
-      body: { employeeId: 'BAD-002', name: 'Bad Role', role: 'intern' }
+      body: { employeeId: 'BAD-002', name: 'Bad Role', role: 'astronaut' }
     });
     assert.equal(badRole.status, 400);
 
@@ -333,7 +333,7 @@ if (!DB_URL) {
       ['GET', '/api/employee/admin/employees', state.sales.token, 403],
       ['GET', '/api/employee/admin/employees', state.inventory.token, 403],
       ['GET', '/api/employee/orders', state.inventory.token, 403],
-      ['GET', '/api/employee/inventory/products', state.sales.token, 403],
+      ['GET', '/api/employee/inventory/products', state.sales.token, 200],
       ['GET', '/api/employee/inventory/products', state.inventory.token, 200],
       ['GET', '/api/employee/inventory/products', state.manager.token, 200],
       ['GET', '/api/employee/attendance/team', state.sales.token, 403],
@@ -346,7 +346,8 @@ if (!DB_URL) {
       ['POST', '/api/employee/orders', state.inventory.token, 403],
       ['GET', '/api/employee/admin/overview', state.sales.token, 403],
       ['GET', '/api/employee/admin/activity', state.sales.token, 403],
-      ['GET', '/api/employee/app/release', state.sales.token, 403],
+      ['GET', '/api/employee/app/release', state.sales.token, 200],
+      ['GET', '/api/employee/app/release', state.inventory.token, 200],
       ['GET', '/api/employee/app/release', state.manager.token, 200]
     ];
     for (const [method, path, token, expected] of cases) {
@@ -356,7 +357,7 @@ if (!DB_URL) {
 
     const release = expectOk(await api('GET', '/api/employee/app/release', { token: state.owner.token }), 'app release');
     assert.equal(release.release.downloadUrl, APK_URL);
-    assert.equal(release.release.version, '1.0.0');
+    assert.equal(release.release.version, '1.1.0');
     assert.equal(release.release.qrUrl, 'https://echo-fashion.onrender.com/employee-app/qr.png');
     assert.ok(release.release.installSteps.length >= 4);
 
@@ -1085,8 +1086,8 @@ if (!DB_URL) {
   /* ------------------------------------------------------------------ */
   test('announcements and in-app notifications', async () => {
     const forbidden = await api('POST', '/api/employee/announcements', {
-      token: state.manager.token,
-      body: { title: 'Not allowed', body: 'Managers cannot publish announcements.' }
+      token: state.sales.token,
+      body: { title: 'Not allowed', body: 'Sales employees cannot publish announcements.' }
     });
     assert.equal(forbidden.status, 403);
 
@@ -1155,7 +1156,7 @@ if (!DB_URL) {
     const salesDash = expectOk(await api('GET', '/api/employee/dashboard', { token: state.sales.token }), 'sales dashboard');
     assert.equal(salesDash.workSummary.openOrders, 0);
     assert.equal(salesDash.workSummary.completedOrders, 1);
-    assert.equal(salesDash.workSummary.totalProducts, undefined);
+    assert.equal(salesDash.workSummary.totalProducts, 1, 'Sales (rank 2) inherits read-only inventory from lower ranks');
     assert.ok(salesDash.leaves.upcoming);
     assert.equal(salesDash.leaves.upcoming.startDate, istDate(2));
 
@@ -1318,5 +1319,515 @@ if (!DB_URL) {
     const afterLogout = await api('GET', '/api/employee/auth/me', { token: state.sales.token });
     assert.equal(afterLogout.status, 401);
     assert.equal(afterLogout.data.code, 'SESSION_INVALID');
+  });
+
+  /* ------------------------------------------------------------------ */
+  test('organisational hierarchy, 12 tiers and 86 roles are exposed and accepted by the database', async () => {
+    const perms = require('../lib/employee/permissions');
+    const unauth = await api('GET', '/api/employee/meta/roles');
+    assert.equal(unauth.status, 401);
+
+    const catalogRes = expectOk(await api('GET', '/api/employee/meta/roles', { token: state.owner.token }), 'role catalogue');
+    assert.equal(catalogRes.success, true);
+    assert.equal(catalogRes.hierarchy.length, 12);
+    assert.deepEqual(catalogRes.hierarchy.map((l) => l.rank), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    assert.equal(catalogRes.hierarchy[0].label, 'Interns / Apprentices / Support Staff');
+    assert.equal(catalogRes.hierarchy.find((l) => l.rank === 8).label, 'Executive Leadership / C-Suite');
+    assert.equal(catalogRes.hierarchy[11].label, 'Board of Directors');
+
+    assert.equal(catalogRes.groups.length, 12);
+    assert.equal(catalogRes.roles.length, 86);
+    assert.deepEqual(catalogRes.roles.map((r) => r.key), perms.ROLES);
+    assert.deepEqual(
+      catalogRes.groups.map((g) => g.key),
+      [
+        'executive', 'creative_design', 'production', 'technology', 'marketing', 'finance',
+        'hr', 'sales_retail', 'supply_chain', 'legal_compliance', 'research_product', 'general'
+      ]
+    );
+    const groupByKey = new Map(catalogRes.groups.map((g) => [g.key, g]));
+    const catalogByKey = new Map(catalogRes.roles.map((r) => [r.key, r]));
+    assert.equal(catalogByKey.size, catalogRes.roles.length, 'role keys must be unique');
+    for (const role of catalogRes.roles) {
+      assert.ok(role.label && role.description && role.groupLabel && role.rankLabel);
+      assert.ok(Number.isInteger(role.rank) && role.rank >= 0 && role.rank <= 11);
+      assert.equal(role.rankLabel, catalogRes.hierarchy[role.rank].label);
+      const group = groupByKey.get(role.group);
+      assert.ok(group, `role ${role.key} belongs to a declared group`);
+      assert.ok(group.roles.includes(role.key));
+      assert.equal(role.groupLabel, group.label);
+    }
+    for (const expected of [
+      'board_director', 'owner', 'ceo', 'coo', 'cfo', 'cto', 'cco', 'cmo', 'chro', 'cpo', 'cso', 'clo', 'cdo', 'evp',
+      'hod_creative_design', 'art_director', 'creative_director', 'fashion_designer', 'textile_designer', 'pattern_maker',
+      'sample_tailor', 'fashion_merchandiser', 'fashion_buyer', 'stylist', 'junior_designer', 'hod_production',
+      'production_manager', 'quality_manager', 'quality_control', 'sourcing_executive', 'hod_technology',
+      'software_developer', 'data_scientist', 'data_analyst', 'it_support', 'technology_sales', 'hod_marketing',
+      'marketing_manager', 'brand_manager', 'digital_marketing', 'content_creator', 'graphic_designer', 'photographer',
+      'pr_executive', 'makeup_artist', 'hod_finance', 'finance_manager', 'financial_analyst', 'accountant', 'junior_analyst',
+      'hod_hr', 'hr_manager', 'recruitment_manager', 'hr_executive', 'talent_specialist', 'hod_sales_retail',
+      'store_manager', 'sales_manager', 'ecommerce_manager', 'crm_manager', 'sales', 'retail_associate',
+      'customer_support', 'visual_merchandiser', 'hod_supply_chain', 'logistics_manager', 'warehouse_manager',
+      'inventory_manager', 'logistics_coordinator', 'inventory', 'supply_chain_analyst', 'hod_legal',
+      'contract_manager', 'legal_counsel', 'compliance_officer', 'hod_research_product', 'rd_manager',
+      'sustainability_lead', 'product_developer', 'team_lead', 'admin_executive', 'junior_professional',
+      'intern', 'support_staff', 'manager', 'operations_manager'
+    ]) {
+      assert.ok(catalogByKey.has(expected), `catalogue should include ${expected}`);
+    }
+    assert.equal(catalogByKey.get('board_director').rank, 11);
+    assert.equal(catalogByKey.get('owner').label, 'Founder / Owner / Shareholders');
+    assert.equal(catalogByKey.get('ceo').rank, 9);
+    assert.equal(catalogByKey.get('coo').rank, 8);
+    assert.equal(catalogByKey.get('hod_hr').rank, 6);
+    assert.equal(catalogByKey.get('technology_sales').groupLabel, 'Technology');
+    assert.equal(catalogByKey.get('inventory').label, 'Inventory Employee');
+    assert.equal(catalogByKey.get('intern').rank, 0);
+
+    // Strict hierarchy invariant: a higher rank can operate every lower rank.
+    assert.equal(perms.permissionsFor('owner').length, perms.ALL_PERMISSIONS.length);
+    for (const higher of catalogRes.roles) {
+      for (const lower of catalogRes.roles) {
+        if (lower.rank >= higher.rank) continue;
+        const effectiveHigher = perms.permissionsFor(higher.key);
+        for (const permission of perms.permissionsFor(lower.key)) {
+          assert.ok(effectiveHigher.includes(permission), `${higher.key} (rank ${higher.rank}) must inherit ${permission} from ${lower.key} (rank ${lower.rank})`);
+        }
+      }
+    }
+    for (const lower of ['intern', 'sales', 'inventory', 'technology_sales', 'hr_manager', 'data_analyst', 'creative_director', 'ceo']) {
+      assert.ok(perms.permissionsFor(lower).every((perm) => perms.hasPermission('board_director', perm)), `Board can operate ${lower}`);
+      assert.ok(perms.permissionsFor(lower).every((perm) => perms.hasPermission('coo', perm)), `COO can operate ${lower}`);
+    }
+
+    const legacyRoleKeys = ['owner', 'manager', 'sales', 'inventory'];
+    const addedRoles = catalogRes.roles.filter((r) => !legacyRoleKeys.includes(r.key));
+    assert.equal(addedRoles.length, 82);
+
+    // Representative roles across the hierarchy go through the real API.
+    const apiCreatedRoles = [
+      { role: 'board_director', employeeId: 'NEW-BOARD-01' },
+      { role: 'ceo', employeeId: 'NEW-CEO-01' },
+      { role: 'coo', employeeId: 'NEW-COO-01' },
+      { role: 'hod_hr', employeeId: 'NEW-HODHR-01' },
+      { role: 'creative_director', employeeId: 'NEW-CREATE-01' },
+      { role: 'operations_manager', employeeId: 'NEW-OPS-01' },
+      { role: 'hr_manager', employeeId: 'NEW-HR-01' },
+      { role: 'store_manager', employeeId: 'NEW-STORE-01' },
+      { role: 'fashion_designer', employeeId: 'NEW-DESIGN-01' },
+      { role: 'data_analyst', employeeId: 'NEW-DATA-01' },
+      { role: 'technology_sales', employeeId: 'NEW-TECH-01' },
+      { role: 'intern', employeeId: 'NEW-INTERN-01' }
+    ];
+    state.customRoleEmployees = {};
+    for (const spec of apiCreatedRoles) {
+      const role = catalogByKey.get(spec.role);
+      assert.ok(role, `representative role ${spec.role} must exist in catalogue`);
+      const created = await api('POST', '/api/employee/admin/employees', {
+        token: state.owner.token,
+        body: {
+          employeeId: spec.employeeId,
+          name: `${role.label} Test`,
+          role: spec.role,
+          password: 'InitialPass123'
+        }
+      });
+      assert.equal(created.status, 201, `create ${spec.role}: ${JSON.stringify(created.data)}`);
+      assert.equal(created.data.employee.role, spec.role);
+      assert.equal(created.data.employee.roleLabel, role.label);
+      assert.equal(created.data.employee.mustChangePassword, true);
+      state.customRoleEmployees[spec.role] = { id: created.data.employee.id, employeeId: spec.employeeId };
+    }
+
+    // Every remaining role is inserted directly so the database CHECK constraint itself is exercised.
+    const apiRoleKeys = new Set(apiCreatedRoles.map((r) => r.role));
+    const bulkRoles = addedRoles.filter((r) => !apiRoleKeys.has(r.key));
+    assert.equal(bulkRoles.length, 70);
+    const sharedHash = await sec.hashPassword('InitialPass123');
+    const now = new Date().toISOString();
+    const params = [];
+    const tuples = [];
+    state.bulkEmployees = {};
+    bulkRoles.forEach((role, index) => {
+      const id = crypto.randomUUID();
+      const employeeId = `BULK-${String(index + 1).padStart(2, '0')}`;
+      const base = params.length;
+      params.push(id, employeeId, `${role.label} Test`, role.key, sharedHash, now, state.owner.employee.id);
+      tuples.push(
+        `($${base + 1}::uuid, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, TRUE, TRUE, $${base + 6}::timestamptz, $${base + 6}::timestamptz, $${base + 7}::uuid)`
+      );
+      state.bulkEmployees[role.key] = { id, employeeId };
+    });
+    await sqlClient.query(
+      `INSERT INTO "${SCHEMA}"."echo_employees"
+         (id, employee_id, name, role, password_hash, is_active, must_change_password, created_at, updated_at, created_by)
+       VALUES ${tuples.join(', ')}`,
+      params
+    );
+
+    const list = expectOk(
+      await api('GET', '/api/employee/admin/employees?status=active', { token: state.owner.token }),
+      'all active employees'
+    );
+    assert.equal(list.summary.total, 86);
+    assert.equal(list.summary.active, 86);
+    assert.equal(list.summary.inactive, 0);
+    assert.equal(Object.keys(list.summary.byRole).length, 86);
+    for (const role of catalogRes.roles) {
+      assert.equal(list.summary.byRole[role.key], 1, `exactly one employee should hold ${role.key}`);
+    }
+    assert.equal(list.employees.length, 86);
+    assert.equal(list.employees[0].role, 'board_director', 'employee list should follow hierarchy influence, Board first');
+    assert.equal(list.employees[1].role, 'owner');
+    assert.equal(list.employees[2].role, 'ceo');
+
+    const techList = expectOk(
+      await api('GET', '/api/employee/admin/employees?role=technology_sales', { token: state.owner.token }),
+      'filter by technology sales'
+    );
+    assert.equal(techList.employees.length, 1);
+    assert.equal(techList.employees[0].roleLabel, 'Technology Sales Executive');
+    const badFilter = await api('GET', '/api/employee/admin/employees?role=astronaut', { token: state.owner.token });
+    assert.equal(badFilter.status, 400);
+
+    const overview = expectOk(
+      await api('GET', '/api/employee/admin/overview', { token: state.owner.token }),
+      'overview after adding every role'
+    );
+    assert.equal(overview.overview.employees.total, 86);
+    assert.equal(overview.overview.employees.active, 86);
+    assert.equal(overview.overview.employees.byRole.board_director, 1);
+    assert.equal(overview.overview.employees.byRole.technology_sales, 1);
+    assert.equal(overview.overview.employees.byRole.inventory, 1);
+    assert.equal(overview.overview.employees.byRole.intern, 1);
+    assert.equal(overview.overview.employees.roleGroups.length, 12);
+    assert.deepEqual(
+      Object.fromEntries(overview.overview.employees.roleGroups.map((g) => [g.key, g.count])),
+      {
+        executive: 16, creative_design: 11, production: 5, technology: 6, marketing: 9, finance: 5,
+        hr: 5, sales_retail: 9, supply_chain: 7, legal_compliance: 4, research_product: 4, general: 5
+      }
+    );
+    assert.equal(overview.overview.employees.byGroup.executive, 16);
+    assert.equal(overview.overview.employees.byGroup.technology, 6);
+    assert.equal(overview.overview.employees.byGroup.general, 5);
+  });
+
+  /* ------------------------------------------------------------------ */
+  test('higher positions operate lower positions, and non-Owner executives cannot manage Owner accounts', async () => {
+    const reps = state.customRoleEmployees;
+    const temp = 'InitialPass123';
+    const board = await onboard(reps.board_director.employeeId, temp, 'BoardPass123');
+    assert.equal(board.employee.roleLabel, 'Board of Directors');
+    const ceo = await onboard(reps.ceo.employeeId, temp, 'CeoPass123');
+    assert.equal(ceo.employee.roleLabel, 'Chief Executive Officer (CEO)');
+    const coo = await onboard(reps.coo.employeeId, temp, 'CooPass123');
+    assert.equal(coo.employee.roleLabel, 'COO — Operations');
+    const hodHr = await onboard(reps.hod_hr.employeeId, temp, 'HodHrPass123');
+    assert.equal(hodHr.employee.roleLabel, 'Director / HOD — HR');
+    const hr = await onboard(reps.hr_manager.employeeId, temp, 'HrManagerPass123');
+    assert.equal(hr.employee.roleLabel, 'HR Manager');
+    const techSales = await onboard(reps.technology_sales.employeeId, temp, 'TechSalesPass123');
+    assert.equal(techSales.employee.roleLabel, 'Technology Sales Executive');
+    const designer = await onboard(reps.fashion_designer.employeeId, temp, 'DesignerPass123');
+    assert.equal(designer.employee.roleLabel, 'Fashion Designer');
+    const storeManager = await onboard(reps.store_manager.employeeId, temp, 'StoreMgrPass123');
+    assert.equal(storeManager.employee.roleLabel, 'Store Manager');
+    const analyst = await onboard(reps.data_analyst.employeeId, temp, 'DataAnalystPass123');
+    assert.equal(analyst.employee.roleLabel, 'Data Analyst');
+    const intern = await onboard(reps.intern.employeeId, temp, 'InternPass123');
+    assert.equal(intern.employee.roleLabel, 'Intern / Apprentice / Support Staff');
+    const creative = await onboard(reps.creative_director.employeeId, temp, 'CreativePass123');
+    assert.equal(creative.employee.roleLabel, 'Creative Director');
+    const ops = await onboard(reps.operations_manager.employeeId, temp, 'OpsManagerPass123');
+    assert.equal(ops.employee.roleLabel, 'Operations Manager');
+    const support = await onboard(state.bulkEmployees.customer_support.employeeId, temp, 'SupportPass123');
+    assert.equal(support.employee.roleLabel, 'Customer Support Executive');
+
+    const missingAnnouncementId = crypto.randomUUID();
+    // [method, path, token, expectedStatus, body?]
+    const cases = [
+      // Interns & support staff: base access only
+      ['GET', '/api/employee/meta/roles', intern.token, 200],
+      ['GET', '/api/employee/dashboard', intern.token, 200],
+      ['GET', '/api/employee/orders', intern.token, 403],
+      ['GET', '/api/employee/inventory/products', intern.token, 403],
+      ['GET', '/api/employee/admin/employees', intern.token, 403],
+      ['GET', '/api/employee/admin/overview', intern.token, 403],
+      ['POST', '/api/employee/announcements', intern.token, 403, {}],
+      ['DELETE', `/api/employee/announcements/${missingAnnouncementId}`, intern.token, 403],
+      ['GET', '/api/employee/app/release', intern.token, 200],
+      // Technology Sales Executive (rank 2): can create/update orders and inherits read-only inventory
+      ['GET', '/api/employee/orders', techSales.token, 200],
+      ['POST', '/api/employee/orders', techSales.token, 400, {}],
+      ['GET', '/api/employee/inventory/products', techSales.token, 200],
+      ['POST', '/api/employee/inventory/stock-requests', techSales.token, 403, {}],
+      ['GET', '/api/employee/admin/employees', techSales.token, 403],
+      ['GET', '/api/employee/admin/overview', techSales.token, 403],
+      ['GET', '/api/employee/app/release', techSales.token, 200],
+      // Data Analyst (rank 2): read-only orders + stock + statistics
+      ['GET', '/api/employee/orders', analyst.token, 200],
+      ['GET', '/api/employee/orders/stats', analyst.token, 200],
+      ['GET', '/api/employee/inventory/products', analyst.token, 200],
+      ['GET', '/api/employee/admin/overview', analyst.token, 200],
+      ['GET', '/api/employee/admin/activity', analyst.token, 403],
+      ['GET', '/api/employee/admin/employees', analyst.token, 403],
+      ['POST', '/api/employee/orders', analyst.token, 403, {}],
+      // Customer Support (rank 2): fulfilment + PII, no order creation or stats
+      ['GET', '/api/employee/orders', support.token, 200],
+      ['POST', '/api/employee/orders', support.token, 403, {}],
+      ['GET', '/api/employee/orders/stats', support.token, 403],
+      // Fashion Designer (rank 3): inherits Sales, PR, HR Executive and Analyst permissions
+      ['GET', '/api/employee/admin/employees', designer.token, 200],
+      ['GET', '/api/employee/admin/overview', designer.token, 200],
+      ['GET', '/api/employee/admin/activity', designer.token, 403],
+      ['POST', '/api/employee/orders', designer.token, 400, {}],
+      ['POST', '/api/employee/inventory/stock-requests', designer.token, 400, {}],
+      ['POST', '/api/employee/inventory/products', designer.token, 403, {}],
+      ['DELETE', `/api/employee/announcements/${missingAnnouncementId}`, designer.token, 404],
+      // Store Manager (rank 5): team, full orders, inventory ops, but no activity log
+      ['GET', '/api/employee/orders', storeManager.token, 200],
+      ['POST', '/api/employee/orders', storeManager.token, 400, {}],
+      ['GET', '/api/employee/orders/stats', storeManager.token, 200],
+      ['GET', '/api/employee/admin/overview', storeManager.token, 200],
+      ['GET', '/api/employee/admin/activity', storeManager.token, 403],
+      ['GET', '/api/employee/attendance/team', storeManager.token, 200],
+      ['GET', '/api/employee/leave/team', storeManager.token, 200],
+      ['GET', '/api/employee/admin/password-resets', storeManager.token, 403],
+      ['POST', '/api/employee/inventory/products', storeManager.token, 403, {}],
+      // HR Manager (rank 5): staff accounts and reset codes, no activity log
+      ['GET', '/api/employee/admin/password-resets', hr.token, 200],
+      ['GET', '/api/employee/admin/activity', hr.token, 403],
+      ['GET', '/api/employee/admin/overview', hr.token, 200],
+      // Creative Director / Operations Manager (rank 6 & 5): full module access incl. activity log for Director
+      ['GET', '/api/employee/admin/activity', creative.token, 200],
+      ['GET', '/api/employee/admin/overview', creative.token, 200],
+      ['POST', '/api/employee/inventory/products', creative.token, 400, {}],
+      ['DELETE', `/api/employee/announcements/${missingAnnouncementId}`, creative.token, 404],
+      ['GET', '/api/employee/admin/activity', ops.token, 403],
+      ['GET', '/api/employee/admin/overview', ops.token, 200],
+      ['GET', '/api/employee/leave/team', ops.token, 200],
+      // Director / HOD — HR (rank 6): full operational permissions, Owner accounts still protected
+      ['GET', '/api/employee/admin/activity', hodHr.token, 200],
+      ['GET', '/api/employee/admin/password-resets', hodHr.token, 200],
+      ['POST', '/api/employee/inventory/products', hodHr.token, 400, {}],
+      // Executive tiers (COO rank 8, CEO rank 9, Board rank 11): operate every lower position
+      ...[coo, ceo, board].flatMap((exec) => [
+        ['GET', '/api/employee/admin/overview', exec.token, 200],
+        ['GET', '/api/employee/admin/activity', exec.token, 200],
+        ['GET', '/api/employee/admin/employees', exec.token, 200],
+        ['GET', '/api/employee/admin/password-resets', exec.token, 200],
+        ['GET', '/api/employee/orders', exec.token, 200],
+        ['GET', '/api/employee/orders/stats', exec.token, 200],
+        ['GET', '/api/employee/inventory/products', exec.token, 200],
+        ['GET', '/api/employee/leave/team', exec.token, 200],
+        ['POST', '/api/employee/inventory/products', exec.token, 400, {}],
+        ['DELETE', `/api/employee/announcements/${missingAnnouncementId}`, exec.token, 404],
+        ['GET', '/api/employee/app/release', exec.token, 200]
+      ])
+    ];
+    for (const [method, path, token, expected, body] of cases) {
+      const res = await api(method, path, { token, ...(body !== undefined ? { body } : {}) });
+      assert.equal(res.status, expected, `${method} ${path} expected ${expected}, got ${res.status}: ${JSON.stringify(res.data)}`);
+    }
+
+    // Customer PII: lower-rank sales without orders.pii see masked data; higher ranks see real details.
+    const ownerOrders = expectOk(await api('GET', '/api/employee/orders', { token: state.owner.token }), 'owner orders');
+    const techSalesOrders = expectOk(await api('GET', '/api/employee/orders', { token: techSales.token }), 'masked orders');
+    const cooOrders = expectOk(await api('GET', '/api/employee/orders', { token: coo.token }), 'COO orders');
+    const designerOrders = expectOk(await api('GET', '/api/employee/orders', { token: designer.token }), 'designer orders');
+    const sample = ownerOrders.orders[0];
+    assert.ok(sample, 'orders created earlier in the suite should exist');
+    const maskedSample = techSalesOrders.orders.find((o) => o.id === sample.id);
+    const cooSample = cooOrders.orders.find((o) => o.id === sample.id);
+    const designerSample = designerOrders.orders.find((o) => o.id === sample.id);
+    assert.ok(maskedSample && cooSample && designerSample);
+    assert.ok(maskedSample.customerName.includes('•'), 'roles without orders.pii should receive masked customer names');
+    assert.ok(maskedSample.customerPhone.includes('•'), 'roles without orders.pii should receive masked customer phone numbers');
+    assert.equal(cooSample.customerName, sample.customerName);
+    assert.equal(cooSample.customerPhone, sample.customerPhone);
+    assert.equal(designerSample.customerName, sample.customerName, 'rank 3 inherits orders.pii from lower ranks');
+
+    // Owner accounts stay exclusively under Owner control, even for C-suite and Board.
+    const ownerId = state.owner.employee.id;
+    const forbiddenAdmin = [
+      ['POST', '/api/employee/admin/employees', { employeeId: 'ROGUE-OWNER', name: 'Rogue Owner', role: 'owner', password: 'RogueOwnerPass123' }],
+      ['PATCH', `/api/employee/admin/employees/${ownerId}`, { name: 'Renamed Owner' }],
+      ['PATCH', `/api/employee/admin/employees/${ownerId}`, { role: 'intern' }],
+      ['PATCH', `/api/employee/admin/employees/${ownerId}`, { isActive: false }],
+      ['POST', `/api/employee/admin/employees/${ownerId}/reset-password`, undefined],
+      ['PATCH', `/api/employee/admin/employees/${intern.employee.id}`, { role: 'owner' }]
+    ];
+    for (const admin of [hr, hodHr, coo, ceo, board]) {
+      for (const [method, path, body] of forbiddenAdmin) {
+        const res = await api(method, path, { token: admin.token, ...(body !== undefined ? { body } : {}) });
+        assert.equal(res.status, 403, `${admin.employee.role} ${method} ${path} must be forbidden, got ${res.status}: ${JSON.stringify(res.data)}`);
+        assert.equal(res.data.code, 'FORBIDDEN');
+      }
+    }
+    const ownerStillThere = expectOk(await api('GET', '/api/employee/auth/me', { token: state.owner.token }), 'owner intact');
+    assert.equal(ownerStillThere.employee.name, state.owner.employee.name);
+    assert.equal(ownerStillThere.employee.role, 'owner');
+
+    // Non-Owner administrators can still manage staff accounts.
+    const hrHire = await api('POST', '/api/employee/admin/employees', {
+      token: hr.token,
+      body: { employeeId: 'HR-HIRE-01', name: 'New Content Hire', role: 'content_creator', password: 'ContentHire123' }
+    });
+    assert.equal(hrHire.status, 201);
+    assert.equal(hrHire.data.employee.roleLabel, 'Content Creator');
+    assert.equal(hrHire.data.employee.mustChangePassword, true);
+    const hrEdit = await api('PATCH', `/api/employee/admin/employees/${intern.employee.id}`, {
+      token: hr.token,
+      body: { phone: '+919876500099' }
+    });
+    assert.equal(hrEdit.status, 200);
+    assert.equal(hrEdit.data.employee.phone, '+919876500099');
+
+    // Owner password-reset requests stay hidden from all non-Owner administrators.
+    const forgotOwner = await api('POST', '/api/employee/auth/forgot-password', { body: { employeeId: 'OWNER-TEST' } });
+    assert.equal(forgotOwner.status, 200);
+    const ownerResets = expectOk(
+      await api('GET', '/api/employee/admin/password-resets?status=open', { token: state.owner.token }),
+      'owner reset list'
+    );
+    const ownerRequest = ownerResets.requests.find((r) => r.employeeId === 'OWNER-TEST' && r.status === 'pending');
+    assert.ok(ownerRequest, 'Owner should see the Owner reset request');
+    for (const admin of [hr, hodHr, coo, ceo, board]) {
+      const adminResets = expectOk(
+        await api('GET', '/api/employee/admin/password-resets?status=all', { token: admin.token }),
+        `${admin.employee.role} full reset history`
+      );
+      assert.ok(adminResets.requests.some((r) => r.employeeId === 'SALES-001' && r.status === 'completed'), 'administrators can see regular reset history');
+      assert.ok(!adminResets.requests.some((r) => r.employeeId === 'OWNER-TEST'), 'non-Owner administrators must not see Owner reset requests');
+      const issueOwner = await api('POST', `/api/employee/admin/password-resets/${ownerRequest.id}/code`, { token: admin.token });
+      assert.equal(issueOwner.status, 403);
+      assert.equal(issueOwner.data.code, 'FORBIDDEN');
+    }
+    const ownerIssue = await api('POST', `/api/employee/admin/password-resets/${ownerRequest.id}/code`, { token: state.owner.token });
+    const ownerCode = expectOk(ownerIssue, 'owner issues own reset code');
+    assert.match(ownerCode.code, /^[A-Z0-9]{10}$/);
+
+    // Administrators can still help a regular employee with a reset code.
+    const forgotIntern = await api('POST', '/api/employee/auth/forgot-password', { body: { employeeId: intern.employee.employeeId } });
+    assert.equal(forgotIntern.status, 200);
+    const hrResetsNow = expectOk(
+      await api('GET', '/api/employee/admin/password-resets?status=open', { token: hr.token }),
+      'HR sees staff reset requests'
+    );
+    const internRequest = hrResetsNow.requests.find((r) => r.employeeId === intern.employee.employeeId && r.status === 'pending');
+    assert.ok(internRequest, 'HR should see regular staff reset requests');
+    const hrIssueIntern = await api('POST', `/api/employee/admin/password-resets/${internRequest.id}/code`, { token: hr.token });
+    const internCode = expectOk(hrIssueIntern, 'HR issues staff reset code');
+    assert.match(internCode.code, /^[A-Z0-9]{10}$/);
+
+    // Owners can still create and deactivate other Owner accounts.
+    const secondOwner = await api('POST', '/api/employee/admin/employees', {
+      token: state.owner.token,
+      body: { employeeId: 'OWNER-002', name: 'Second Owner', role: 'owner', password: 'SecondOwnerPass123' }
+    });
+    assert.equal(secondOwner.status, 201);
+    assert.equal(secondOwner.data.employee.roleLabel, 'Founder / Owner / Shareholders');
+    const retireSecondOwner = await api('PATCH', `/api/employee/admin/employees/${secondOwner.data.employee.id}`, {
+      token: state.owner.token,
+      body: { isActive: false }
+    });
+    assert.equal(retireSecondOwner.status, 200);
+    assert.equal(retireSecondOwner.data.employee.isActive, false);
+
+    // Role changes between catalogue roles work and unknown roles are rejected.
+    const softwareDev = state.bulkEmployees.software_developer;
+    const moved = await api('PATCH', `/api/employee/admin/employees/${softwareDev.id}`, {
+      token: state.owner.token,
+      body: { role: 'data_analyst' }
+    });
+    assert.equal(moved.status, 200, JSON.stringify(moved.data));
+    assert.equal(moved.data.employee.role, 'data_analyst');
+    assert.equal(moved.data.employee.roleLabel, 'Data Analyst');
+    const restored = await api('PATCH', `/api/employee/admin/employees/${softwareDev.id}`, {
+      token: state.owner.token,
+      body: { role: 'software_developer' }
+    });
+    assert.equal(restored.status, 200);
+    assert.equal(restored.data.employee.roleLabel, 'Software Engineer / Developer');
+    const invalidRole = await api('PATCH', `/api/employee/admin/employees/${softwareDev.id}`, {
+      token: state.owner.token,
+      body: { role: 'astronaut' }
+    });
+    assert.equal(invalidRole.status, 400);
+  });
+
+  /* ------------------------------------------------------------------ */
+  test('legacy four-role database constraint is migrated to the full catalogue on boot', async () => {
+    const path = require('path');
+    const { createStore } = require('../lib/employee/store');
+    const { loadConfig } = require('../lib/employee/config');
+    const { ROLES } = require('../lib/employee/permissions');
+    const table = `"${SCHEMA}"."echo_employees"`;
+
+    const roleConstraints = async () => {
+      const rows = await sqlClient.query(
+        `SELECT c.conname, pg_get_constraintdef(c.oid) AS def
+           FROM pg_constraint c
+           JOIN pg_class t ON t.oid = c.conrelid
+           JOIN pg_namespace n ON n.oid = t.relnamespace
+          WHERE c.contype = 'c' AND n.nspname = $1 AND t.relname = 'echo_employees'`,
+        [SCHEMA]
+      );
+      return rows.filter((r) => /role/i.test(r.def) && (/= ANY/i.test(r.def) || /\bIN\b/i.test(r.def)));
+    };
+
+    // Simulate an existing deployment whose employees table still has the original four-role check.
+    const original = await roleConstraints();
+    assert.equal(original.length, 1);
+    assert.ok(original[0].def.includes("'intern'"));
+    const checkName = String(original[0].conname).replace(/"/g, '""');
+    await sqlClient.query(`ALTER TABLE ${table} DROP CONSTRAINT "${checkName}"`, []);
+    await sqlClient.query(
+      `ALTER TABLE ${table} ADD CONSTRAINT "${checkName}" CHECK (role IN ('owner','manager','sales','inventory')) NOT VALID`,
+      []
+    );
+    const legacy = await roleConstraints();
+    assert.equal(legacy.length, 1);
+    assert.ok(legacy[0].def.includes("'sales'"));
+    assert.ok(!legacy[0].def.includes("'intern'"));
+
+    // Booting a fresh store instance runs the migration exactly as it does on Render.
+    const config = loadConfig(
+      { ...process.env, ECHO_DB_SCHEMA: SCHEMA, ECHO_OWNER_PASSWORD: 'OwnerTemp123' },
+      { mobileDir: path.resolve(__dirname, '..', 'mobile') }
+    );
+    assert.equal(config.schema, SCHEMA);
+    const migratedStore = createStore({ sql: sqlClient, config });
+    await migratedStore.ready();
+
+    const migrated = await roleConstraints();
+    assert.equal(migrated.length, 1);
+    for (const role of ROLES) {
+      assert.ok(migrated[0].def.includes(`'${role}'`), `migrated constraint should allow ${role}`);
+    }
+
+    // Idempotent: booting again leaves exactly one role check in place.
+    const secondStore = createStore({ sql: sqlClient, config });
+    await secondStore.ready();
+    const again = await roleConstraints();
+    assert.equal(again.length, 1);
+    for (const role of ROLES) {
+      assert.ok(again[0].def.includes(`'${role}'`), `role check should still allow ${role}`);
+    }
+
+    // The application store can now create another new-role employee.
+    const created = await api('POST', '/api/employee/admin/employees', {
+      token: state.owner.token,
+      body: { employeeId: 'MIG-001', name: 'Post Migration Hire', role: 'textile_designer', password: 'PostMigrate123' }
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    assert.equal(created.data.employee.role, 'textile_designer');
+    assert.equal(created.data.employee.roleLabel, 'Textile & Print Designer');
+    const rejected = await api('POST', '/api/employee/admin/employees', {
+      token: state.owner.token,
+      body: { employeeId: 'MIG-002', name: 'Invalid Role', role: 'astronaut', password: 'AstronautPass123' }
+    });
+    assert.equal(rejected.status, 400);
   });
 }

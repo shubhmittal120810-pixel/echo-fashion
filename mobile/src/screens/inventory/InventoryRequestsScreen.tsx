@@ -31,6 +31,7 @@ type Scope = 'all' | 'mine';
 export function InventoryRequestsScreen({ navigation, route }: Props) {
   const { hasPerm } = useAuth();
   const canApprove = hasPerm('inventory.approve');
+  const canRequest = hasPerm('inventory.update');
   const [tab, setTab] = useState<Tab>(route.params?.initialTab || 'stock');
   const [status, setStatus] = useState<StatusFilter>('pending');
   const [scope, setScope] = useState<Scope>(canApprove ? 'all' : 'mine');
@@ -131,11 +132,13 @@ export function InventoryRequestsScreen({ navigation, route }: Props) {
       <View style={{ flex: 1, backgroundColor: colors.ivory }}>
         <PageHeader
           eyebrow="Inventory workflow"
-          title={canApprove ? 'Requests & approvals' : 'My inventory requests'}
+          title={canApprove ? 'Requests & approvals' : canRequest ? 'My inventory requests' : 'Stock & damage requests'}
           subtitle={
             canApprove
               ? 'Review stock updates and damage reports. You cannot review your own submissions.'
-              : 'Track the stock updates and damage reports you have sent for approval.'
+              : canRequest
+                ? 'Track the stock updates and damage reports you have sent for approval.'
+                : 'View stock update requests and damage reports raised by the team.'
           }
           onBack={() => navigation.goBack()}
         />

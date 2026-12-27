@@ -37,6 +37,7 @@ export function InventoryScreen({ mode = 'tab' }: { mode?: 'tab' | 'hub' }) {
   const nav = useAppNav();
   const canManage = hasPerm('inventory.manage');
   const canApprove = hasPerm('inventory.approve');
+  const canRequest = hasPerm('inventory.update');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
@@ -83,7 +84,9 @@ export function InventoryScreen({ mode = 'tab' }: { mode?: 'tab' | 'hub' }) {
         subtitle={
           canApprove
             ? 'Monitor stock, approve change requests and keep the catalogue accurate.'
-            : 'Check stock levels and request updates for manager approval.'
+            : canRequest
+              ? 'Check stock levels and request updates for manager approval.'
+              : 'Browse the product catalogue and current stock levels.'
         }
         onBack={mode === 'hub' ? () => nav.goBack() : undefined}
         right={
@@ -155,15 +158,19 @@ export function InventoryScreen({ mode = 'tab' }: { mode?: 'tab' | 'hub' }) {
                   />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <AppText variant="bodySemi">{canApprove ? 'Stock & damage approvals' : 'My stock requests'}</AppText>
+                  <AppText variant="bodySemi">
+                    {canApprove ? 'Stock & damage approvals' : canRequest ? 'My stock requests' : 'Stock & damage requests'}
+                  </AppText>
                   <AppText variant="small" color={colors.muted} style={{ marginTop: 2 }}>
                     {canApprove
                       ? pendingTotal > 0
                         ? `${summary.pendingStockRequests ?? 0} stock · ${summary.pendingDamageRequests ?? 0} damage waiting for review`
                         : 'Nothing pending — you are all caught up.'
-                      : myPending > 0
-                        ? `${myPending} request${myPending === 1 ? '' : 's'} awaiting manager review`
-                        : 'Requests you submit appear here with their status.'}
+                      : canRequest
+                        ? myPending > 0
+                          ? `${myPending} request${myPending === 1 ? '' : 's'} awaiting manager review`
+                          : 'Requests you submit appear here with their status.'
+                        : 'View stock update requests and damage reports.'}
                   </AppText>
                 </View>
                 <Button

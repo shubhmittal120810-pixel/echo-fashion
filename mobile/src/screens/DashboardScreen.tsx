@@ -397,7 +397,13 @@ export function DashboardScreen() {
               {hasPerm('inventory.view') ? (
                 <QuickTile
                   icon="file-tray-full-outline"
-                  label={hasPerm('inventory.approve') ? 'Stock approvals' : 'My stock requests'}
+                  label={
+                    hasPerm('inventory.approve')
+                      ? 'Stock approvals'
+                      : hasPerm('inventory.update')
+                        ? 'My stock requests'
+                        : 'Stock requests'
+                  }
                   sub={
                     hasPerm('inventory.approve')
                       ? `${(ws.pendingStockApprovals ?? 0) + (ws.pendingDamageApprovals ?? 0)} pending`

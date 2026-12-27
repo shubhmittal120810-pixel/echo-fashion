@@ -38,13 +38,6 @@ import { formatDateTime, formatRelative } from '../../utils/format';
 type RoleFilter = 'all' | Role;
 type StatusFilter = 'all' | 'active' | 'inactive';
 
-const ROLE_OPTIONS: SelectOption[] = [
-  { value: 'owner', label: 'Owner / Super Admin', sublabel: 'Full access including employees and announcements' },
-  { value: 'manager', label: 'Manager', sublabel: 'Team, approvals, inventory, orders and reports' },
-  { value: 'sales', label: 'Sales Employee', sublabel: 'Orders and customer support' },
-  { value: 'inventory', label: 'Inventory Employee', sublabel: 'Products, stock requests and damage reports' }
-];
-
 const EMPLOYEE_ID_RE = /^[A-Za-z0-9._-]{3,20}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^\+?[0-9][0-9\s-]{6,18}$/;
@@ -92,6 +85,7 @@ export function EmployeesScreen() {
   const nav = useAppNav();
   const { employee: me, hasPerm } = useAuth();
   const canManage = hasPerm('employees.manage');
+  const canAssignOwner = me?.role === 'owner';
 
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -112,10 +106,41 @@ export function EmployeesScreen() {
       }),
     [debounced, roleFilter, statusFilter]
   );
+  const catalogRes = useResource(() => adminApi.roleCatalog(), []);
 
   const employees = res.data?.employees || [];
   const summary = res.data?.summary;
+  const catalog = catalogRes.data?.roles || [];
   const filtered = debounced !== search.trim() || res.loading;
+
+  // Roles offered when assigning a role. Non-Owner administrators (HR Manager)
+  // cannot create or promote Owner accounts.
+  const assignRoleOptions = useMemo<SelectOption[]>(
+    () =>
+      catalog
+        .filter((r) => r.key !== 'owner' || canAssignOwner)
+        .map((r) => ({ value: r.key, label: r.label, sublabel: `${r.rankLabel} · ${r.groupLabel} · ${r.description}` })),
+    [catalog, canAssignOwner]
+  );
+
+  const filterRoleOptions = useMemo<SelectOption[]>(
+    () => [
+      {
+        value: 'all',
+        label: 'All roles',
+        sublabel: `Show every role · ${summary?.total ?? 0} employee${(summary?.total ?? 0) === 1 ? '' : 's'}`
+      },
+      ...catalog.map((r) => {
+        const count = summary?.byRole[r.key] ?? 0;
+        return {
+          value: r.key,
+          label: r.label,
+          sublabel: `${r.rankLabel} · ${r.groupLabel} · ${count} employee${count === 1 ? '' : 's'}`
+        };
+      })
+    ],
+    [catalog, summary]
+  );
 
   /* ------------------------------ create ------------------------------ */
   const [createOpen, setCreateOpen] = useState(false);
@@ -142,7 +167,7 @@ export function EmployeesScreen() {
     if (!employeeId) errors.employeeId = 'Employee ID is required.';
     else if (!EMPLOYEE_ID_RE.test(employeeId)) errors.employeeId = 'Use 3–20 letters, numbers, dots, dashes or underscores.';
     if (name.length < 2) errors.name = 'Enter the employee’s full name (at least 2 characters).';
-    if (!ROLE_OPTIONS.some((o) => o.value === createForm.role)) errors.role = 'Choose a role.';
+    if (!catalog.some((r) => r.key === createForm.role)) errors.role = 'Choose a role.';
     const emailError = validateEmail(email);
     if (emailError) errors.email = emailError;
     const phoneError = validatePhone(phone);
@@ -206,9 +231,11 @@ export function EmployeesScreen() {
   };
 
   const isSelf = Boolean(editing && me && editing.id === me.id);
+  const ownerTarget = editing?.role === 'owner';
+  const canEditTarget = canManage && (!ownerTarget || canAssignOwner);
 
   const submitEdit = async () => {
-    if (!editing || saving || resetting) return;
+    if (!editing || saving || resetting || !canEditTarget) return;
     setEditError(null);
     const errors: Partial<Record<'name' | 'email' | 'phone' | 'role', string>> = {};
     const name = editForm.name.trim();
@@ -254,7 +281,7 @@ export function EmployeesScreen() {
   };
 
   const confirmReset = () => {
-    if (!editing || resetting) return;
+    if (!editing || resetting || !canEditTarget) return;
     const target = editing;
     Alert.alert(
       'Issue a temporary password?',
@@ -290,17 +317,6 @@ export function EmployeesScreen() {
 
   /* --------------------------- credentials ---------------------------- */
   const [credentials, setCredentials] = useState<Credentials | null>(null);
-
-  const roleSegments = useMemo(() => {
-    const by = summary?.byRole;
-    return [
-      { label: 'All', value: 'all', count: summary?.total ?? 0 },
-      { label: 'Owners', value: 'owner', count: by?.owner ?? 0 },
-      { label: 'Managers', value: 'manager', count: by?.manager ?? 0 },
-      { label: 'Sales', value: 'sales', count: by?.sales ?? 0 },
-      { label: 'Inventory', value: 'inventory', count: by?.inventory ?? 0 }
-    ];
-  }, [summary]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.ink }}>
@@ -340,7 +356,7 @@ export function EmployeesScreen() {
           <Notice
             tone="info"
             icon="eye-outline"
-            message="You have view-only access to the directory. Only the Owner can add employees, change roles or reset passwords."
+            message="You have view-only access to the directory. Only the Owner or HR Manager can add employees, change roles or reset passwords."
             style={{ marginBottom: spacing.md }}
           />
         ) : null}
@@ -354,11 +370,17 @@ export function EmployeesScreen() {
           returnKeyType="search"
           containerStyle={{ marginBottom: spacing.sm }}
         />
-        <Segmented
-          options={roleSegments}
+        {catalogRes.error && !catalogRes.data ? (
+          <View style={{ marginBottom: spacing.md }}>
+            <ErrorBanner message={`Could not load the role catalogue. ${catalogRes.error}`} onRetry={catalogRes.reload} />
+          </View>
+        ) : null}
+        <SelectField
           value={roleFilter}
+          options={filterRoleOptions}
           onChange={(v) => setRoleFilter(v as RoleFilter)}
-          style={{ marginBottom: 10 }}
+          placeholder="All roles"
+          sheetTitle="Filter by role"
         />
         <Segmented
           options={[
@@ -395,7 +417,7 @@ export function EmployeesScreen() {
                       ? 'Try a different search term or clear the filters.'
                       : canManage
                         ? 'Add your first team member and share their temporary password privately.'
-                        : 'Employees added by the Owner will appear here.'
+                        : 'Employees added by an administrator will appear here.'
                   }
                   actionLabel={canManage ? 'Add employee' : undefined}
                   onAction={canManage ? openCreate : undefined}
@@ -503,10 +525,12 @@ export function EmployeesScreen() {
         <SelectField
           label="Role"
           value={createForm.role}
-          options={ROLE_OPTIONS}
+          options={assignRoleOptions}
           onChange={(v) => setCreateForm((f) => ({ ...f, role: v as Role }))}
           error={createErrors.role}
           sheetTitle="Assign a role"
+          hint="Ordered from highest to lowest influence. Higher roles can operate every lower role."
+          emptyText={catalogRes.loading ? 'Loading roles…' : 'No roles available.'}
         />
         <TextField
           label="Email (optional)"
@@ -547,19 +571,17 @@ export function EmployeesScreen() {
           if (!saving && !resetting) setEditing(null);
         }}
         footer={
-          editing ? (
+          editing && canEditTarget ? (
             <View style={{ gap: 10 }}>
-              {canManage ? (
-                <Button
-                  label="Save changes"
-                  onPress={() => void submitEdit()}
-                  variant="primary"
-                  icon="checkmark-outline"
-                  loading={saving}
-                  disabled={saving || resetting}
-                />
-              ) : null}
-              {canManage && !isSelf ? (
+              <Button
+                label="Save changes"
+                onPress={() => void submitEdit()}
+                variant="primary"
+                icon="checkmark-outline"
+                loading={saving}
+                disabled={saving || resetting}
+              />
+              {!isSelf ? (
                 <Button
                   label="Issue temporary password"
                   onPress={confirmReset}
@@ -576,10 +598,19 @@ export function EmployeesScreen() {
         {editing ? (
           <>
             {editError ? <Notice tone="danger" icon="alert-circle-outline" message={editError} style={{ marginBottom: spacing.md }} /> : null}
-            {!canManage ? (
-              <Notice tone="info" icon="eye-outline" message="View only. Contact the Owner to change employee records." style={{ marginBottom: spacing.md }} />
+            {!canEditTarget ? (
+              <Notice
+                tone="info"
+                icon="eye-outline"
+                message={
+                  ownerTarget
+                    ? 'Owner accounts can only be managed by an Owner. You can view this record.'
+                    : 'View only. Contact the Owner or HR Manager to change employee records.'
+                }
+                style={{ marginBottom: spacing.md }}
+              />
             ) : null}
-            {isSelf && canManage ? (
+            {isSelf && canEditTarget ? (
               <Notice
                 tone="info"
                 icon="shield-checkmark-outline"
@@ -588,7 +619,7 @@ export function EmployeesScreen() {
               />
             ) : null}
 
-            {!canManage ? (
+            {!canEditTarget ? (
               <>
                 <View style={{ marginBottom: spacing.sm }}>
                   <InfoLine label="Full name" value={editing.name} />
@@ -614,7 +645,7 @@ export function EmployeesScreen() {
                 <SelectField
                   label="Role"
                   value={editForm.role}
-                  options={ROLE_OPTIONS.filter((o) => !isSelf || o.value === editing.role)}
+                  options={assignRoleOptions.filter((o) => !isSelf || o.value === editing.role)}
                   onChange={(v) => setEditForm((f) => ({ ...f, role: v as Role }))}
                   error={editErrors.role}
                   disabled={isSelf || saving || resetting}

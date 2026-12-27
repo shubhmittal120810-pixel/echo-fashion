@@ -444,6 +444,7 @@ interface SelectFieldProps {
   onChange: (value: string) => void;
   placeholder?: string;
   error?: string | null;
+  hint?: string;
   disabled?: boolean;
   sheetTitle?: string;
   emptyText?: string;
@@ -456,6 +457,7 @@ export function SelectField({
   onChange,
   placeholder = 'Select…',
   error,
+  hint,
   disabled,
   sheetTitle,
   emptyText = 'No options available.'
@@ -497,6 +499,10 @@ export function SelectField({
       {error ? (
         <AppText variant="small" color={colors.danger} style={{ marginTop: 6 }}>
           {error}
+        </AppText>
+      ) : hint ? (
+        <AppText variant="tiny" color={colors.muted} style={{ marginTop: 6 }}>
+          {hint}
         </AppText>
       ) : null}
       <Sheet visible={open} title={sheetTitle || label || 'Choose an option'} onClose={() => setOpen(false)}>

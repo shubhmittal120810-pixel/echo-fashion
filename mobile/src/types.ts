@@ -1,4 +1,135 @@
-export type Role = 'owner' | 'manager' | 'sales' | 'inventory';
+export type Role =
+  | 'board_director'
+  | 'owner'
+  | 'ceo'
+  | 'coo'
+  | 'cfo'
+  | 'cto'
+  | 'cco'
+  | 'cmo'
+  | 'chro'
+  | 'cpo'
+  | 'cso'
+  | 'clo'
+  | 'cdo'
+  | 'evp'
+  | 'manager'
+  | 'hod_creative_design'
+  | 'art_director'
+  | 'creative_director'
+  | 'hod_production'
+  | 'hod_technology'
+  | 'hod_marketing'
+  | 'hod_finance'
+  | 'hod_hr'
+  | 'hod_sales_retail'
+  | 'hod_supply_chain'
+  | 'hod_legal'
+  | 'hod_research_product'
+  | 'operations_manager'
+  | 'production_manager'
+  | 'quality_manager'
+  | 'marketing_manager'
+  | 'brand_manager'
+  | 'finance_manager'
+  | 'hr_manager'
+  | 'recruitment_manager'
+  | 'store_manager'
+  | 'sales_manager'
+  | 'ecommerce_manager'
+  | 'crm_manager'
+  | 'logistics_manager'
+  | 'warehouse_manager'
+  | 'inventory_manager'
+  | 'contract_manager'
+  | 'rd_manager'
+  | 'team_lead'
+  | 'sustainability_lead'
+  | 'fashion_designer'
+  | 'financial_analyst'
+  | 'supply_chain_analyst'
+  | 'data_scientist'
+  | 'textile_designer'
+  | 'pattern_maker'
+  | 'sample_tailor'
+  | 'fashion_merchandiser'
+  | 'fashion_buyer'
+  | 'stylist'
+  | 'quality_control'
+  | 'sourcing_executive'
+  | 'software_developer'
+  | 'data_analyst'
+  | 'it_support'
+  | 'technology_sales'
+  | 'digital_marketing'
+  | 'content_creator'
+  | 'graphic_designer'
+  | 'photographer'
+  | 'pr_executive'
+  | 'makeup_artist'
+  | 'accountant'
+  | 'hr_executive'
+  | 'talent_specialist'
+  | 'sales'
+  | 'retail_associate'
+  | 'customer_support'
+  | 'visual_merchandiser'
+  | 'logistics_coordinator'
+  | 'inventory'
+  | 'legal_counsel'
+  | 'compliance_officer'
+  | 'product_developer'
+  | 'admin_executive'
+  | 'junior_professional'
+  | 'junior_designer'
+  | 'junior_analyst'
+  | 'intern'
+  | 'support_staff';
+
+export type RoleGroupKey =
+  | 'executive'
+  | 'creative_design'
+  | 'production'
+  | 'technology'
+  | 'marketing'
+  | 'finance'
+  | 'hr'
+  | 'sales_retail'
+  | 'supply_chain'
+  | 'legal_compliance'
+  | 'research_product'
+  | 'general';
+
+export interface HierarchyLevel {
+  rank: number;
+  key: string;
+  label: string;
+  description: string;
+}
+
+export interface RoleCatalogItem {
+  key: Role;
+  label: string;
+  group: RoleGroupKey;
+  groupLabel: string;
+  rank: number;
+  rankLabel: string;
+  description: string;
+}
+
+export interface RoleGroup {
+  key: RoleGroupKey;
+  label: string;
+  description: string;
+  roles: Role[];
+}
+
+export interface RoleCatalogResponse {
+  success: true;
+  hierarchy: HierarchyLevel[];
+  groups: RoleGroup[];
+  roles: RoleCatalogItem[];
+}
 
 export interface Employee {
   id: string;
@@ -537,7 +668,14 @@ export interface ActivityResponse {
 }
 
 export interface AdminOverview {
-  employees: { total: number; active: number; inactive: number; byRole: Record<Role, number> };
+  employees: {
+    total: number;
+    active: number;
+    inactive: number;
+    byRole: Partial<Record<Role, number>>;
+    byGroup: Partial<Record<RoleGroupKey, number>>;
+    roleGroups: { key: RoleGroupKey; label: string; count: number }[];
+  };
   attendanceToday: { totalActive: number; present: number; late: number; onLeave: number; absent: number };
   leaves: { pending: number; approved: number; rejected: number };
   inventory: InventorySummary & { pendingStockRequests: number; pendingDamageReports: number };
@@ -576,7 +714,7 @@ export interface PasswordResetsResponse {
 export interface EmployeesResponse {
   success: true;
   employees: Employee[];
-  summary: { total: number; active: number; inactive: number; byRole: Record<Role, number> };
+  summary: { total: number; active: number; inactive: number; byRole: Partial<Record<Role, number>> };
 }
 
 export interface EmployeeMutationResponse {

@@ -209,7 +209,7 @@ export function OrderDetailScreen({ navigation, route }: Props) {
                 <Notice
                   tone="info"
                   icon="lock-closed-outline"
-                  message="Personal details are masked for your role. Only the Owner and Manager can view full contact information."
+                  message="Personal details are masked for your role. Only roles with customer-data access can view full contact information."
                   style={{ marginBottom: spacing.md }}
                 />
               ) : null}
