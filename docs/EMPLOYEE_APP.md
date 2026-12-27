@@ -477,17 +477,18 @@ The APK is distributed as a GitHub Release asset so the download link is stable 
 https://github.com/shubhmittal120810-pixel/echo-fashion/releases/latest/download/echo-employee.apk
 ```
 
-Released build — **v1.0.0**, 26 December 2026:
+Released build — **v1.1.0**, 27 December 2026 (current latest):
 
 | Field | Value |
 | --- | --- |
-| Version | 1.0.0 (versionCode 1), package `com.echofashion.employee`, Android 7.0+ |
-| EAS build | `20cdbf1d-9995-49f6-9107-a2bfaa5e8e54` — <https://expo.dev/accounts/shubhmittal/projects/echo-employee/builds/20cdbf1d-9995-49f6-9107-a2bfaa5e8e54> |
-| Git commit | `fba709d` |
-| GitHub release | <https://github.com/shubhmittal120810-pixel/echo-fashion/releases/tag/v1.0.0> (latest) |
-| APK size | 80,708,569 bytes (77.0 MB) |
-| SHA-256 | `41ed17ce8303bcdb397ea5a7ab5b7f371c188dad02f37a66977a28bc813fd9ec` |
-| Published | 2026-12-26T05:43:10Z (26 December 2026, 11:13 IST) — also `ECHO_APK_UPDATED_AT` on Render |
+| Version | 1.1.0 (versionCode 2), package `com.echofashion.employee`, Android 7.0+ |
+| EAS build | `de1b4d8a-5641-477a-b2f1-0eafbd9ffeb6` — <https://expo.dev/accounts/shubhmittal/projects/echo-employee/builds/de1b4d8a-5641-477a-b2f1-0eafbd9ffeb6> |
+| Git commit | `3d7db8a` |
+| GitHub release | <https://github.com/shubhmittal120810-pixel/echo-fashion/releases/tag/v1.1.0> (latest) |
+| APK size | 80,710,417 bytes (77.0 MB) |
+| SHA-256 | `617ed8a8a739917e43d3bbcbf844d5cd3395a27eebeb260f084df78e174269ab` |
+| Published | 2026-12-27T09:30:35Z (27 December 2026, 15:00 IST) — also `ECHO_APK_UPDATED_AT` on Render |
+| Previous release | v1.0.0 (`20cdbf1d-9995-49f6-9107-a2bfaa5e8e54`, 26 December 2026) |
 
 Release checklist (after every new EAS build):
 
@@ -499,15 +500,16 @@ Release checklist (after every new EAS build):
    ```
 3. Publish it as the latest GitHub release (asset name must be exactly `echo-employee.apk`):
    ```powershell
-   gh release create v1.0.0 .\echo-employee.apk#echo-employee.apk `
+   gh release create v1.1.0 .\echo-employee.apk#echo-employee.apk `
      --repo shubhmittal120810-pixel/echo-fashion `
-     --title "ÉCHO Employee v1.0.0" --latest `
-     --notes "ÉCHO Employee Android APK v1.0.0"
+     --title "ÉCHO Employee v1.1.0" --latest `
+     --notes "ÉCHO Employee Android APK v1.1.0 — 86-role organisational hierarchy"
    ```
-   For later versions use a new tag (e.g. `v1.0.1`), bump `mobile/app.json` `version`/`versionCode`
+   For later versions use a new tag (e.g. `v1.1.1`), bump `mobile/app.json` `version`/`versionCode`
    (and `ECHO_APP_VERSION`), and repeat.
-4. Update Render environment variables `ECHO_APK_SHA256`, `ECHO_APK_SIZE_BYTES`,
-   `ECHO_APK_UPDATED_AT` (ISO timestamp; `ECHO_APK_URL` only if you move the file) and redeploy.
+4. Update Render environment variables `ECHO_APP_VERSION`, `ECHO_APK_SHA256`,
+   `ECHO_APK_SIZE_BYTES`, `ECHO_APK_UPDATED_AT` (ISO timestamp; `ECHO_APK_URL` only if you move
+   the file) and redeploy.
 5. Verify the download page `/employee-app` shows the new version, size and checksum.
 
 Download page and QR code:
@@ -531,14 +533,14 @@ npm test
 
 - `test/server.test.js` — existing website/waitlist suite (7 tests). It deletes `DATABASE_URL`
   in-process so the waitlist JSON fallback stays isolated.
-- `test/employee.test.js` — 19 integration tests against real Neon using a temporary schema
+- `test/employee.test.js` — 18 integration tests against real Neon using a temporary schema
   `echo_test_*` that is dropped afterwards. Covers auth, forced password change, forgot-password
   codes, RBAC and hierarchy inheritance, attendance/leave, inventory & approvals,
   orders/catalog/PII masking/stats, tasks, notifications, announcements, admin overview/activity,
   the full 86-role catalogue, Owner-account guard rails, legacy DB constraint migration, download
   page/QR and security checks. When no `DATABASE_URL` is set the suite is skipped.
 
-Latest local run: **26 / 26 passing**.
+Latest local run: **25 / 25 passing** (18 employee integration + 7 server).
 
 ---
 
